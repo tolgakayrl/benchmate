@@ -148,12 +148,16 @@ ol.tc{margin:10px 0 0;padding-left:22px;display:grid;gap:10px}
 nav{flex-wrap:wrap}
 .aln{font:12px/1.5 ui-monospace,monospace;white-space:pre;overflow-x:auto;padding:8px;background:var(--card);border-radius:10px;border:1px solid var(--line)}.aln b{background:var(--tape);color:var(--tapeink)}
 @media(max-width:420px){nav{gap:2px}nav a{padding:0 6px;font-size:14px}.bar{gap:4px 12px}}
+.acct{width:40px;min-height:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;font:700 16px Archivo,sans-serif;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acct svg{width:20px;height:20px}
+.acrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.acrow span:first-child{color:var(--mute)}.acrow span:last-child{text-align:right;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="bar">
-    <h1>Benchmate</h1><button id="signout" hidden style="margin-left:auto;font-size:12px;padding:4px 8px">Sign out</button>
+    <h1>Benchmate</h1><button id="acct" class="acct" aria-label="Account and settings" aria-haspopup="dialog"></button>
     <nav>
       <a href="#running" id="n-running">Running</a>
       <a href="#protocols" id="n-protocols">Protocols</a>
@@ -179,6 +183,9 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const S={protocols:new Map(),runs:new Map(),calcs:new Map(),boxes:new Map(),stock:new Map(),plans:new Map(),images:new Map(),recipes:new Map(),strains:new Map(),abs:new Map(),qruns:new Map()};
 const COLS=['protocols','runs','calcs','boxes','stock','plans','images','recipes','strains','abs','qruns'];
 let calcDraft=null,calcStale=false;
+let lastSave=0,ACC=null;
+const THEMES=['auto','light','dark'];
+function applyTheme(){const t=LS.get('theme','auto'),r=document.documentElement;if(t==='light'||t==='dark')r.dataset.theme=t;else delete r.dataset.theme}
 let DB=null,mode='loading',view='running',curRun=null,openPid=null,editDraft=null,logQ='',dirty=false;
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem('lb.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('lb.'+k,JSON.stringify(v))}catch{}}};
 
@@ -188,7 +195,7 @@ function save(col,o){
   S[col].set(o.id,o);
   if(mode==='db'){
     const k=col+'/'+o.id;
-    queue[k]=(queue[k]||Promise.resolve()).then(()=>DB.doc(k).set(JSON.parse(JSON.stringify(o)))).catch(e=>toast(e?.code==='quota_exceeded'?'Storage is full: delete some old runs.':'Could not save: '+(e?.message||e)));
+    queue[k]=(queue[k]||Promise.resolve()).then(()=>DB.doc(k).set(JSON.parse(JSON.stringify(o)))).then(()=>{lastSave=Date.now()}).catch(e=>toast(e?.code==='quota_exceeded'?'Storage is full: delete some old runs.':'Could not save: '+(e?.message||e)));
   } else LS.set(col,[...S[col].values()]);
   render();
 }
@@ -216,7 +223,7 @@ async function sbDb(){
   if(!session)session=await authGate(sb);
   if(!session)return null;
   const uid=session.user.id;
-  const so=$('#signout');if(so){so.hidden=false;so.onclick=async()=>{await sb.auth.signOut();location.reload()}}
+  ACC={sb,email:session.user.email||'',since:session.user.created_at||''};acctBtn();
   const rowsOf=async c=>{const{data,error}=await sb.from('docs').select('path,data').eq('user_id',uid).like('path',c+'/%');if(error)throw error;return data||[]};
   const chg=(type,path,data)=>({type,doc:{id:path.slice(path.indexOf('/')+1),data:()=>data}});
   return{
@@ -2408,6 +2415,46 @@ document.addEventListener('click',e=>{
   if(a==='bkdl')backupDownload();else if(a==='bkpick'){const f=$('#bk-file');f.value='';f.click()}
 });
 document.addEventListener('change',e=>{if(e.target.id==='bk-file'&&e.target.files?.[0])backupRestore(e.target.files[0])});
+
+
+/* ---------- account panel ---------- */
+function acctBtn(){
+  const b=$('#acct');if(!b)return;
+  b.innerHTML=ACC?.email?esc(ACC.email[0].toUpperCase()):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>';
+}
+function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
+function acctPanel(){
+  const th=LS.get('theme','auto'),photos=[...S.runs.values()].reduce((a,r)=>a+(r.photos||[]).length,0)+S.images.size;
+  const row=(k,v)=>`<div class="acrow"><span>${k}</span><span>${v}</span></div>`;
+  const sync=mode==='db'&&ACC?'Saved to the cloud'+(lastSave?', last save '+ago(lastSave):''):'Only on this device';
+  dialog(`<h3>Account</h3>
+  ${ACC?row('Email',esc(ACC.email))+(ACC.since?row('Member since',esc(new Date(ACC.since).toLocaleDateString())):''):row('Signed in','No, using this device only')}
+  ${row('Sync',esc(sync))}
+  ${row('Your data',`${S.protocols.size} protocols, ${S.runs.size} runs, ${photos} photos, ${S.stock.size} stock items`)}
+  <label>Appearance</label><div class="seg">${THEMES.map(t=>`<input type="radio" name="th" id="th-${t}" value="${t}"${t===th?' checked':''}><label for="th-${t}">${{auto:'Automatic',light:'Light',dark:'Dark'}[t]}</label>`).join('')}</div>
+  <div class="row" style="margin-top:16px"><button data-x="acbk:">Download backup</button>${ACC?'<button data-x="acpw:">Change password</button>':''}</div>
+  <div class="row" style="margin-top:12px">${ACC?'<button class="danger" data-x="acout:">Sign out</button>':''}<button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+}
+function pwDialog(){
+  dialog(`<h3>Change password</h3><form><label for="pw1">New password (min. 8 characters)</label><input id="pw1" type="password" autocomplete="new-password" minlength="8" required><label for="pw2">Repeat the new password</label><input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Change password</button><button type="button" data-close="1">Cancel</button></div></form>`,async f=>{
+    const a=f.querySelector('#pw1').value,b=f.querySelector('#pw2').value;
+    if(a.length<8){toast('Use at least 8 characters.');return}
+    if(a!==b){toast('The two passwords differ. Try again.');setTimeout(pwDialog,0);return}
+    const{error}=await ACC.sb.auth.updateUser({password:a});
+    toast(error?'Could not change the password: '+error.message:'Password changed.');
+  });
+}
+applyTheme();
+$('#acct').addEventListener('click',acctPanel);
+acctBtn();
+document.addEventListener('click',async e=>{
+  const el=e.target.closest?.('[data-x]');if(!el)return;const a=el.dataset.x.split(':')[0];
+  if(a==='acbk'){$('#dlg').close();backupDownload()}
+  else if(a==='acpw'){$('#dlg').close();pwDialog()}
+  else if(a==='acout'&&ACC){await ACC.sb.auth.signOut();location.reload()}
+});
+document.addEventListener('change',e=>{if(e.target.name==='th'){LS.set('theme',e.target.value);applyTheme()}});
 
 /* ---------- copy question (the AI assistant cannot run on this website) ---------- */
 async function copyText(txt,okMsg){
