@@ -191,6 +191,13 @@ h2{font-size:clamp(24px,6vw,27px)}
 .tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 18px}
 .tg a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;padding:10px 4px;border-radius:14px;background:var(--card);border:1px solid var(--cl);color:var(--ink);text-decoration:none;font:600 12px/1.2 Inter,sans-serif;text-align:center}
 .tg a svg{width:22px;height:22px;color:var(--acc)}
+.lk{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:0 0 6px}
+.lk a{display:block;padding:11px 12px;border-radius:14px;background:var(--card);border:1px solid var(--cl);color:var(--ink);text-decoration:none}
+.lk a b{display:block;font:700 14px/1.25 Inter,sans-serif;color:var(--acc)}
+.lk a span{display:block;font:400 12.5px/1.35 Inter,sans-serif;margin-top:3px;color:var(--ink)}
+.lk a i{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;font-style:normal}
+.lk a em{font:600 10.5px/1 Inter,sans-serif;font-style:normal;padding:3px 7px;border-radius:99px;border:1px solid var(--cl);color:var(--mute2)}
+#lkq{width:100%;max-width:420px;margin:2px 0 6px}
 .gh{font:700 11px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2);margin:18px 2px 8px}
 .card,.stat,.item,details.log,.tile{border-color:var(--cl);border-radius:18px}
 .mg{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
@@ -655,7 +662,7 @@ function render(){
   const keep=view==='calc'?'#calc-root':(view==='lab'&&LABKEEP.has(labTab))?'#lab-root':null;
   if(keep&&$(keep)&&!calcStale&&!calcDraft&&mode!=='loading')return;
   if(mode==='loading'){m.innerHTML='<p class="hint">Loading your protocols…</p>';return}
-  m.innerHTML=view==='today'?vToday():view==='tools'?vTools():view==='lab'?vLab():view==='calc'?(calcDraft?vCalcEdit():vCalc()):view==='protocols'?(editDraft?vEdit():openPid?vProto():vProtos()):view==='log'?vLog():vRunning();
+  m.innerHTML=view==='today'?vToday():view==='tools'?vTools():view==='links'?vLinks():view==='lab'?vLab():view==='calc'?(calcDraft?vCalcEdit():vCalc()):view==='protocols'?(editDraft?vEdit():openPid?vProto():vProtos()):view==='log'?vLog():vRunning();
   if(view==='log')$('#q')?.addEventListener('input',e=>{logQ=e.target.value;drawLog()});
   if(view==='log')drawLog();
   if(view==='lab'){calcStale=false;LABRUN[labTab]?.()}
@@ -872,9 +879,9 @@ async function aiAsk(q,first){
 }
 
 /* ---------- navigation, Today and Tools ---------- */
-const NAV=[['Bench',[['running','Running'],['protocols','Protocols'],['log','Log'],['lab/images','Images'],['lab/trouble','Troubleshoot']]],['Design',[['lab/primers','Primers'],['lab/seq','Sequence'],['lab/qpcr','qPCR'],['calc','Calculation']]],['Inventory',[['lab/freezer','Freezer'],['lab/stock','Stock'],['lab/catalog','Catalog'],['lab/antibodies','Antibodies']]],['Plan',[['lab/planner','Planner'],['lab/summary','Summary']]]];
+const NAV=[['Bench',[['running','Running'],['protocols','Protocols'],['log','Log'],['lab/images','Images'],['lab/trouble','Troubleshoot']]],['Design',[['lab/primers','Primers'],['lab/seq','Sequence'],['lab/qpcr','qPCR'],['calc','Calculation']]],['Inventory',[['lab/freezer','Freezer'],['lab/stock','Stock'],['lab/catalog','Catalog'],['lab/antibodies','Antibodies']]],['Plan',[['lab/planner','Planner'],['lab/summary','Summary']]],['Reference',[['links','Links']]]];
 const ICON=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const NI={today:'<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',running:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',protocols:'<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>',log:'<path d="M4 5h16M4 12h16M4 19h10"/>','lab/images':'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-9 9"/>','lab/trouble':'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>','lab/primers':'<path d="M4 8h16M4 16h16M8 4v16M16 4v16"/>','lab/seq':'<path d="M4 6h4M11 6h9M4 12h9M16 12h4M4 18h6M13 18h7"/>','lab/qpcr':'<path d="M3 20c3 0 4-14 9-14s6 14 9 14"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>','lab/freezer':'<path d="M12 3v18M4 7.5l16 9M20 7.5l-16 9"/>','lab/stock':'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>','lab/catalog':'<path d="M4 19V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 002 2h13"/>','lab/antibodies':'<path d="M12 21v-8M12 13L6 4M12 13l6-9"/>','lab/planner':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','lab/summary':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
+const NI={links:'<path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/>',today:'<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',running:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',protocols:'<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>',log:'<path d="M4 5h16M4 12h16M4 19h10"/>','lab/images':'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-9 9"/>','lab/trouble':'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>','lab/primers':'<path d="M4 8h16M4 16h16M8 4v16M16 4v16"/>','lab/seq':'<path d="M4 6h4M11 6h9M4 12h9M16 12h4M4 18h6M13 18h7"/>','lab/qpcr':'<path d="M3 20c3 0 4-14 9-14s6 14 9 14"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>','lab/freezer':'<path d="M12 3v18M4 7.5l16 9M20 7.5l-16 9"/>','lab/stock':'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>','lab/catalog':'<path d="M4 19V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 002 2h13"/>','lab/antibodies':'<path d="M12 21v-8M12 13L6 4M12 13l6-9"/>','lab/planner':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','lab/summary':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
 const NIC=k=>ICON(NI[k]||'').replace('<svg ','<svg class="nv" ');
 $('#side').innerHTML='<div class="logo"><i>'+ICON('<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/>')+'</i>Benchmate</div><a href="#today">'+NIC('today')+'Today</a>'+NAV.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([k,n])=>`<a href="#${k}">${NIC(k)}${n}</a>`).join('')).join('');
 $('#tabs').innerHTML=[['today','Today','<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>'],['protocols','Protocols','<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>'],['tools','Tools','<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],['log','Log','<path d="M4 5h16M4 12h16M4 19h10"/>']].map(([k,n,d])=>`<a href="#${k}" data-tab="${k}">${ICON(d)}${n}</a>`).join('')+`<button id="tab-you">${ICON('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>')}You</button>`;
@@ -917,6 +924,74 @@ function vToday(){
   <div class="m3 hide-m"><div class="card"><span class="k">Protocols</span><b>${S.protocols.size}</b><span class="hint">in your library</span></div><div class="card"><span class="k">Last qPCR</span><b style="font-size:20px;padding:6px 0 4px">${lq?esc(lq.name):'None yet'}</b><span class="hint">${lq?esc(when(lq.t)):'Save an analysis in qPCR'}</span></div><div class="card"><span class="k">Photos</span><b>${ph}</b><span class="hint">gels, plates, images</span></div></div>
   <div class="hide-d">${tools}</div>`;
 }
+
+/* ---------- Links: outside sites by purpose ---------- */
+const LINKS=[
+['Primer design',[
+['Primer-BLAST','https://www.ncbi.nlm.nih.gov/tools/primer-blast/','Design primers and check they hit only your target.',['Free']],
+['Primer3Plus','https://www.primer3plus.com/','Classic primer picker with many settings.',['Free']],
+['IDT OligoAnalyzer','https://eu.idtdna.com/calc/analyzer','Tm, hairpins and dimers for an oligo.',['Free account']],
+['NEB Tm Calculator','https://tmcalculator.neb.com/','Annealing temperature for NEB polymerases.',['Free']]]],
+['Plasmids & cloning',[
+['SnapGene','https://www.snapgene.com/','Plasmid maps and virtual cloning. A desktop program.',['Desktop','Paid','Free Viewer']],
+['Benchling','https://www.benchling.com/','Browser plasmid editor and notebook.',['Account','Free for academics']],
+['Addgene','https://www.addgene.org/','Find and order plasmids, with maps and sequences.',['Free','Account to order']],
+['ApE','https://jorgensen.biology.utah.edu/wayned/ape/','Light plasmid editor. A desktop program.',['Desktop','Free']],
+['UGENE','https://ugene.net/','Open source sequence editor and cloning tools.',['Desktop','Free']],
+['NEBuilder Assembly Tool','https://nebuilder.neb.com/','Plan Gibson / HiFi assembly fragments and overlaps.',['Free']]]],
+['CRISPR guides',[
+['CRISPOR','https://crispor.gi.ucsc.edu/','Guide design with off-target and efficiency scores.',['Free']],
+['CHOPCHOP','https://chopchop.cbu.uib.no/','Guide design for many species and Cas types.',['Free']]]],
+['Sequences & databases',[
+['NCBI','https://www.ncbi.nlm.nih.gov/','GenBank, genes, RefSeq and more.',['Free']],
+['Ensembl','https://www.ensembl.org/','Genome browser and gene annotation.',['Free']],
+['UCSC Genome Browser','https://genome.ucsc.edu/','Genome browser with many tracks.',['Free']],
+['UniProt','https://www.uniprot.org/','Protein sequences, domains and function.',['Free']],
+['KEGG','https://www.genome.jp/kegg/','Pathways and metabolism maps.',['Free']],
+['GEO','https://www.ncbi.nlm.nih.gov/geo/','Public expression datasets.',['Free']]]],
+['Alignment & BLAST',[
+['NCBI BLAST','https://blast.ncbi.nlm.nih.gov/Blast.cgi','Search a sequence against databases.',['Free']],
+['Clustal Omega','https://www.ebi.ac.uk/jdispatcher/msa/clustalo','Multiple sequence alignment.',['Free']],
+['Jalview','https://www.jalview.org/','View and edit alignments. Desktop and web.',['Free']]]],
+['Protein structure',[
+['RCSB PDB','https://www.rcsb.org/','Experimental 3D structures.',['Free']],
+['AlphaFold DB','https://alphafold.ebi.ac.uk/','Predicted structures for most known proteins.',['Free']],
+['AlphaFold Server','https://alphafoldserver.com/','Predict your own protein or complex.',['Google account']],
+['UCSF ChimeraX','https://www.cgl.ucsf.edu/chimerax/','Structure viewer. A desktop program.',['Desktop','Free for academics']],
+['PyMOL','https://pymol.org/','Structure viewer and figures. A desktop program.',['Desktop','Paid','Student licence']],
+['ExPASy ProtParam','https://web.expasy.org/protparam/','Mass, pI and extinction coefficient of a protein.',['Free']]]],
+['In silico & simulation',[
+['CHARMM-GUI','https://www.charmm-gui.org/','Builds input files for MD simulations.',['Free account']],
+['GROMACS','https://www.gromacs.org/','MD simulation engine. Runs on your computer or a cluster.',['Install','Free']],
+['SwissDock','https://www.swissdock.ch/','Dock a small molecule onto a protein online.',['Free']],
+['AutoDock Vina','https://autodock-vina.readthedocs.io/en/latest/','Docking program with documentation.',['Install','Free']],
+['HADDOCK','https://wenmr.science.uu.nl/haddock2.4/','Dock proteins with each other.',['Free account']]]],
+['Pathways & networks',[
+['STRING','https://string-db.org/','Protein interaction networks.',['Free']],
+['g:Profiler','https://biit.cs.ut.ee/gprofiler/','Enrichment analysis of gene lists.',['Free']],
+['Galaxy Europe','https://usegalaxy.eu/','Run RNA-seq and other pipelines in the browser.',['Free account']]]],
+['Papers & protocols',[
+['PubMed','https://pubmed.ncbi.nlm.nih.gov/','Search biomedical papers.',['Free']],
+['Europe PMC','https://europepmc.org/','Papers and preprints, many with full text.',['Free']],
+['bioRxiv','https://www.biorxiv.org/','Biology preprints.',['Free']],
+['protocols.io','https://www.protocols.io/','Shared lab protocols.',['Free account']],
+['Bio-protocol','https://bio-protocol.org/','Peer reviewed step by step protocols.',['Free']]]],
+['Ordering & sequencing',[
+['Eurofins Genomics','https://eurofinsgenomics.eu/','Oligos and Sanger sequencing.',['Account']],
+['Microsynth Seqlab','https://www.microsynth.com/','Oligos and sequencing, with a site in Göttingen.',['Account']],
+['NEB','https://international.neb.com/','Enzymes, buffers and online tools.',['Free']],
+['Thermo Fisher','https://www.thermofisher.com/de/en/home.html','Reagents, kits and instruments.',['Account to order']],
+['Carl Roth','https://www.carlroth.com/com/','German supplier of chemicals and lab supplies.',['Account to order']]]],
+['Data & stats',[
+['GraphPad Prism','https://www.graphpad.com/','Graphs and statistics. A desktop program.',['Desktop','Paid']]]],
+['Göttingen',[
+['University of Göttingen','https://www.uni-goettingen.de/','Official university site.',['Free']],
+['SUB Göttingen','https://www.sub.uni-goettingen.de/','University library: catalogue, e-books, journals.',['University login for some']]]]
+];
+function vLinks(){
+  return`<h2>Links</h2><input id="lkq" type="search" placeholder="Search sites, e.g. primer or docking" autocomplete="off">`+LINKS.map(([g,l])=>`<section class="lks"><div class="gh">${esc(g)}</div><div class="lk">${l.map(([n,u,d,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" data-s="${esc((n+' '+d+' '+g+' '+t.join(' ')).toLowerCase())}"><b>${esc(n)}</b><span>${esc(d)}</span><i>${t.map(x=>`<em>${esc(x)}</em>`).join('')}</i></a>`).join('')}</div></section>`).join('')+`<p class="hint">Opens in a new tab. Some sites need an account or a payment; the tags say which.</p>`;
+}
+document.addEventListener('input',e=>{if(e.target.id!=='lkq')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.lks').forEach(sec=>{let any=false;sec.querySelectorAll('a').forEach(a=>{const ok=!q||a.dataset.s.includes(q);a.style.display=ok?'':'none';any=any||ok});sec.style.display=any?'':'none'})});
 
 /* ---------- lab hub ---------- */
 let labTab='primers';
@@ -2829,7 +2904,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},50));
 
 /* ---------- routing & restore ---------- */
-function route(){calcStale=true;calcDraft=null;const[h,t]=location.hash.slice(1).split('/');view=['today','tools','protocols','log','running','calc','lab'].includes(h)?h:'today';if(h==='lab'&&LABVIEWS[t])labTab=t;if(view!=='protocols'){openPid=null}render()}
+function route(){calcStale=true;calcDraft=null;const[h,t]=location.hash.slice(1).split('/');view=['today','tools','protocols','log','running','calc','lab','links'].includes(h)?h:'today';if(h==='lab'&&LABVIEWS[t])labTab=t;if(view!=='protocols'){openPid=null}render()}
 addEventListener('hashchange',route);
 function snap(){window.claude?.hot?.snapshot?.(()=>({view,curRun,openPid,editDraft,calcDraft}))}
 function start(d){d=d||{};curRun=d.curRun||null;openPid=d.openPid||null;editDraft=d.editDraft||null;calcDraft=d.calcDraft||null;if(d.view&&!location.hash)location.hash=d.view;route();connect()}
