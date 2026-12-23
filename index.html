@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benchmate</title>
+<script src="config.js"></script>
+<meta name="description" content="A phone-friendly lab companion for following step-by-step protocols at the bench.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1012);--ink:light-dark(#111214,#eef0f2);--mute:light-dark(#5b6068,#9aa1ab);--line:light-dark(#e3e5e8,#2a2e34);--card:light-dark(#f6f7f8,#171a1e);--blue:light-dark(#1f45c4,#7f9dff);--tape:#ffd60a;--tapeink:#111214;--red:light-dark(#c62828,#ff7a7a);--ok:light-dark(#1b7f4b,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:22px;font-weight:800}
+h2{font-size:clamp(28px,6vw,40px);font-weight:800}
+h3{font-size:18px;font-weight:700}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;font-weight:600;cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button.tape{background:var(--tape);color:var(--tapeink);border-color:var(--tapeink)}
+button.ghost{border-color:transparent;color:var(--blue);padding:0 10px}
+button.danger{border-color:var(--red);color:var(--red)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,textarea,select{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.hint{color:var(--mute);font-size:14px}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar h1{margin-right:auto}
+nav{display:flex;gap:4px}
+nav a{min-height:44px;display:flex;align-items:center;padding:0 12px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:600}
+nav a.on{background:var(--ink);color:var(--bg)}
+#strip{background:var(--tape);color:var(--tapeink)}
+#strip:empty{display:none}
+.chip{max-width:880px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:12px;border-top:1px solid #0002}
+.chip b{font:700 22px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.chip span{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{min-height:40px;border-color:var(--tapeink);color:var(--tapeink)}
+.chip.ring{background:var(--tapeink);color:var(--tape)}
+.chip.ring button{background:var(--tape);color:var(--tapeink)}
+main{max-width:880px;margin:0 auto;padding:20px 16px 80px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.list{display:grid;gap:10px;margin-top:16px}
+.item{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--card);border-radius:14px;border:1px solid var(--line);cursor:pointer;text-align:left;width:100%;min-height:64px;font-weight:400}
+.item .t{font-weight:700;font-family:Archivo,sans-serif;font-size:18px}
+.item .m{color:var(--mute);font-size:14px}
+.item > div{flex:1}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--line)}
+.tag.ok{background:var(--ok);color:var(--bg)}.tag.bad{background:var(--red);color:var(--bg)}.tag.mid{background:var(--tape);color:var(--tapeink)}
+.hero{background:var(--tape);color:var(--tapeink);margin:-20px -16px 20px;padding:22px 16px}
+.hero .hint{color:#3b3b3b}
+.prog{height:10px;background:#0002;border-radius:9px;overflow:hidden;margin-top:14px}
+.prog i{display:block;height:100%;background:var(--tapeink)}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start;padding:12px;border-radius:14px;border:1.5px solid var(--line)}
+.step.cur{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.step.done .txt{color:var(--mute);text-decoration:line-through}
+.step .n{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-weight:700;background:transparent;padding:0}
+.step.done .n{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.step .txt{padding-top:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.step .tm{grid-column:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.clock{font:800 34px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;padding:8px 14px;border-radius:10px;background:var(--tape);color:var(--tapeink)}
+.clock.over{background:var(--red);color:#fff}
+.sec{font:700 13px/1 Inter;color:var(--mute);margin:18px 0 2px;padding-left:4px}
+.empty{padding:28px 16px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:14px;margin-top:16px}
+details.log{border:1px solid var(--line);border-radius:14px;background:var(--card)}
+details.log summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;gap:12px;align-items:center}
+details.log summary::-webkit-details-marker{display:none}
+details.log .body{padding:0 16px 16px}
+pre.plain{white-space:pre-wrap;font:inherit;margin:8px 0}
+dialog{border:0;border-radius:16px;padding:20px;width:min(520px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg input{display:none}
+.seg label{margin:0;border:1.5px solid var(--line);border-radius:999px;padding:10px 14px;cursor:pointer;font-weight:500}
+.seg input:checked+label{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.status{font-size:13px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
+.card>h3{margin-bottom:6px}
+details.card>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:700 18px Archivo,sans-serif;list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"+";margin-left:auto;font-size:24px;color:var(--mute)}
+details.card[open]>summary::after{content:"–"}
+table.mix{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
+table.mix th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:4px 6px}
+table.mix td{padding:8px 6px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+table.mix .num{text-align:right;white-space:nowrap}
+table.mix td.tot{font-weight:700}
+table.mix tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.out table.mix td{border-color:#0003}.out table.mix th{color:#3b3b3b}.out table.mix tfoot td{border-color:var(--tapeink)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 10px}
+.out{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--tape);color:var(--tapeink);font-weight:600;overflow-wrap:anywhere}
+.out:empty{display:none}
+.out.err{background:transparent;border:1.5px dashed var(--line);color:var(--mute);font-weight:400}
+.lot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:var(--card)}
+.chk{display:flex;align-items:center;gap:8px;margin:0;font-weight:500;min-height:44px}
+.chk input{width:24px;height:24px;flex:none}
+.tag.grp{background:transparent;border:1px solid var(--line)}
+dialog{max-height:92vh;overflow:auto}
+#exp{position:fixed;inset:0;z-index:30;overflow:auto;background:#fff;color:#000;color-scheme:light;--bg:#fff;--ink:#000;--mute:#555;--line:#ccc;--card:#f4f4f4;padding:16px}
+#exp[hidden]{display:none}
+#exp .sheet{max-width:780px;margin:0 auto}
+#exp h2{font-size:26px;margin-bottom:4px}#exp h3{margin:18px 0 6px;font-size:16px;border-bottom:1.5px solid #000;padding-bottom:2px}
+#exp ul{padding-left:20px;margin:6px 0}#exp li{margin:3px 0}
+#exp table.mix td,#exp table.mix th{font-size:14px}
+#exp img{max-width:48%;border:1px solid #ccc;border-radius:4px;margin:4px 4px 0 0}
+#exp textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
+@media print{body>*:not(#exp){display:none!important}#exp{position:static!important;overflow:visible!important;padding:0}.noprint{display:none!important}#exp h3{break-after:avoid}#exp li,#exp img{break-inside:avoid}}
+.aiq{display:flex;gap:8px;margin-top:10px}.aiq input{flex:1}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.pills button{min-height:40px;border-radius:999px;padding:0 14px}
+.pills button.on{background:var(--ink);color:var(--bg)}
+ul.chk3{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+ul.chk3 li{display:flex;gap:8px;align-items:flex-start}
+ul.chk3 .tag{flex:none;margin-top:2px}
+textarea.seq{min-height:64px;font:14px/1.4 ui-monospace,monospace;letter-spacing:.5px}
+.oligo{font:13px/1.5 ui-monospace,monospace;word-break:break-all;margin:2px 0 8px}
+.oligo .o-fl{opacity:.55}.oligo .o-site{font-weight:700;text-decoration:underline}.oligo .o-sp{color:var(--blue);font-weight:700}.oligo .o-kz{background:var(--tape);color:var(--tapeink)}
+.legend{font-size:13px;color:var(--mute)}
+.gbox{display:grid;gap:3px;margin:10px 0}
+.gbox .hd{font:600 11px Inter,sans-serif;color:var(--mute);display:grid;place-items:center;min-height:20px}
+.gbox .cell{min-height:34px;padding:0;border-radius:6px;border:1px solid var(--line);background:var(--card);font:600 10px Inter,sans-serif;overflow:hidden;color:var(--ink)}
+.gbox .cell.fill{background:var(--blue);color:var(--bg);border-color:var(--blue)}
+.gbox .cell.hl{outline:3px solid var(--ink);background:var(--tape);color:var(--tapeink);border-color:var(--ink)}
+.stk{margin:10px 0}
+.stk .top{display:flex;gap:10px;align-items:flex-start}
+.stk .top>div{flex:1}
+.stk .nm{font:700 17px Archivo,sans-serif;overflow-wrap:anywhere}
+.stk .q{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}
+.stk .q b{font:800 22px Archivo,sans-serif;min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.stk .q button.sq{min-width:44px;padding:0}
+a.ext{color:var(--blue);overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.chip.ring{animation:fl 1s steps(2) infinite}@keyframes fl{50%{background:var(--red);color:#fff}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <h1>Benchmate</h1><button id="signout" hidden style="margin-left:auto;font-size:12px;padding:4px 8px">Sign out</button>
+    <nav>
+      <a href="#running" id="n-running">Running</a>
+      <a href="#protocols" id="n-protocols">Protocols</a>
+      <a href="#log" id="n-log">Log</a>
+      <a href="#calc" id="n-calc">Calculation</a>
+      <a href="#lab" id="n-lab">Lab</a>
+    </nav>
+  </div>
+  <div id="strip"></div>
+</header>
+<main id="main"><p class="hint">Loading your protocols…</p></main>
+<dialog id="dlg"></dialog>
+<input type="file" id="pf" accept="image/*" hidden>
+<div id="exp" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const S={protocols:new Map(),runs:new Map(),calcs:new Map(),boxes:new Map(),stock:new Map(),plans:new Map()};
+const COLS=['protocols','runs','calcs','boxes','stock','plans'];
+let calcDraft=null,calcStale=false;
+let DB=null,mode='loading',view='running',curRun=null,openPid=null,editDraft=null,logQ='',dirty=false;
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem('lb.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('lb.'+k,JSON.stringify(v))}catch{}}};
+
+/* ---------- storage ---------- */
+const queue={};
+function save(col,o){
+  S[col].set(o.id,o);
+  if(mode==='db'){
+    const k=col+'/'+o.id;
+    queue[k]=(queue[k]||Promise.resolve()).then(()=>DB.doc(k).set(JSON.parse(JSON.stringify(o)))).catch(e=>toast(e?.code==='quota_exceeded'?'Storage is full: delete some old runs.':'Could not save: '+(e?.message||e)));
+  } else LS.set(col,[...S[col].values()]);
+  render();
+}
+function remove(col,id){
+  if(col==='runs')for(const ph of S.runs.get(id)?.photos||[]){PH.delete(ph);if(mode==='db')DB.doc('photos/'+ph).delete().catch(()=>{});else try{localStorage.removeItem('lb.ph.'+ph)}catch{}}
+  S[col].delete(id);
+  if(mode==='db')DB.doc(col+'/'+id).delete().catch(e=>toast('Could not delete: '+(e?.message||e)));
+  else LS.set(col,[...S[col].values()]);
+  render();
+}
+function useLocal(){
+  if(mode!=='loading')return;
+  mode='local';
+  for(const c of COLS)for(const o of LS.get(c,[]))S[c].set(o.id,o);
+  render();
+}
+/* ---------- Supabase backend (used outside Claude) ---------- */
+async function sbDb(){
+  const cfg=window.BENCHMATE||{};
+  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)return null;
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  const sb=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+  let {data:{session}}=await sb.auth.getSession();
+  if(!session)session=await authGate(sb);
+  if(!session)return null;
+  const uid=session.user.id;
+  const so=$('#signout');if(so){so.hidden=false;so.onclick=async()=>{await sb.auth.signOut();location.reload()}}
+  const rowsOf=async c=>{const{data,error}=await sb.from('docs').select('path,data').eq('user_id',uid).like('path',c+'/%');if(error)throw error;return data||[]};
+  const chg=(type,path,data)=>({type,doc:{id:path.slice(path.indexOf('/')+1),data:()=>data}});
+  return{
+    doc:path=>({
+      async set(d){const{error}=await sb.from('docs').upsert({user_id:uid,path,data:d,updated_at:new Date().toISOString()});if(error)throw error},
+      async get(){const{data,error}=await sb.from('docs').select('data').eq('user_id',uid).eq('path',path).maybeSingle();if(error)throw error;return{exists:!!data,data:()=>data?.data}},
+      async delete(){const{error}=await sb.from('docs').delete().eq('user_id',uid).eq('path',path);if(error)throw error}
+    }),
+    collection:c=>({onSnapshot(cb,errCb){
+      rowsOf(c).then(rows=>cb({metadata:{fromCache:false},docChanges:()=>rows.map(r=>chg('added',r.path,r.data))})).catch(errCb);
+      sb.channel('docs-'+c).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'user_id=eq.'+uid},p=>{
+        const row=p.eventType==='DELETE'?p.old:p.new;
+        if(!row?.path||!row.path.startsWith(c+'/'))return;
+        cb({metadata:{fromCache:false},docChanges:()=>[chg(p.eventType==='DELETE'?'removed':'modified',row.path,row.data)]});
+      }).subscribe();
+    }})
+  };
+}
+function authGate(sb){
+  return new Promise(res=>{
+    const d=document.createElement('dialog');
+    d.innerHTML=`<form style="display:grid;gap:10px;min-width:260px"><h2 style="margin:0">Sign in to Benchmate</h2>
+    <p class="hint" style="margin:0">Your protocols and runs are saved to your own account, so only you can see them.</p>
+    <label>Email<input id="au-e" type="email" autocomplete="email" required></label>
+    <label>Password (min. 8 characters)<input id="au-p" type="password" autocomplete="current-password" minlength="8" required></label>
+    <div id="au-m" class="hint" style="min-height:1.2em"></div>
+    <div class="row"><button class="pri" data-a="in" type="submit">Sign in</button><button type="button" data-a="up">Create account</button></div>
+    <button type="button" data-a="local">Use on this device only (no account)</button></form>`;
+    document.body.append(d);d.showModal();d.addEventListener('cancel',e=>e.preventDefault());
+    const m=d.querySelector('#au-m'),go=async a=>{
+      const email=d.querySelector('#au-e').value.trim(),password=d.querySelector('#au-p').value;
+      if(!email||password.length<8){m.textContent='Enter an email and a password of at least 8 characters.';return}
+      m.textContent='…';
+      const r=a==='up'?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+      if(r.error){m.textContent=r.error.message;return}
+      if(r.data.session){d.close();d.remove();res(r.data.session)}
+      else m.textContent='Account created. Check your email to confirm it, then press Sign in.';
+    };
+    d.querySelector('form').addEventListener('submit',e=>{e.preventDefault();go('in')});
+    d.querySelector('[data-a=up]').onclick=()=>go('up');
+    d.querySelector('[data-a=local]').onclick=()=>{d.close();d.remove();res(null)};
+  });
+}
+async function connect(){
+  let db=null;
+  if(!window.claude?.use){try{db=await sbDb()}catch(e){toast('Cloud sync unavailable: '+(e?.message||e))}}
+  const fallback=setTimeout(useLocal,10000);
+  if(!db){try{db=await window.claude?.use?.('db')}catch{}}
+  if(!db){clearTimeout(fallback);useLocal();return}
+  DB=db;
+  let got=0;
+  for(const c of COLS){
+    db.collection(c).onSnapshot(snap=>{
+      if(mode==='loading'||mode==='local'){if(mode==='local'){for(const c of COLS)S[c].clear()}mode='db'}
+      if(!snap.metadata.fromCache&&++got>=3)clearTimeout(fallback);
+      for(const ch of snap.docChanges()){
+        if(ch.type==='removed')S[c].delete(ch.doc.id);
+        else S[c].set(ch.doc.id,{...ch.doc.data(),id:ch.doc.id});
+      }
+      render();
+    },e=>{toast('Sync stopped: '+(e?.message||e.code));});
+  }
+}
+
+/* ---------- helpers ---------- */
+function fmtT(sec){sec=Math.max(0,Math.round(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+function fmtD(sec){if(!sec)return'';const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return[h&&h+' h',m&&m+' min',s&&s+' s'].filter(Boolean).join(' ')}
+const unitS={s:1,sec:1,m:60,min:60,h:3600,hr:3600};
+function parseSteps(txt){
+  return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+    if(l.startsWith('#'))return{h:1,t:l.replace(/^#+\s*/,'')};
+    const m=l.match(/\[\s*(\d+(?:[.,]\d+)?)\s*(s|sec|m|min|h|hr)\s*\]\s*$/i);
+    return m?{t:l.slice(0,m.index).trim(),s:Math.round(parseFloat(m[1].replace(',','.'))*unitS[m[2].toLowerCase()])}:{t:l,s:0};
+  });
+}
+function stepsToText(st){return(st||[]).map(x=>x.h?'# '+x.t:x.t+(x.s?` [${x.s%3600===0?x.s/3600+' h':x.s%60===0?x.s/60+' min':x.s+' s'}]`:'')).join('\n')}
+const when=t=>t?new Date(t).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const realSteps=r=>(r.steps||[]).map((x,i)=>[x,i]).filter(([x])=>!x.h);
+function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.append(d);setTimeout(()=>d.remove(),3500)}
+const runs=()=>[...S.runs.values()];
+const active=()=>runs().filter(r=>r.status==='running').sort((a,b)=>b.started-a.started);
+const protos=()=>[...S.protocols.values()].sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||(a.name||'').localeCompare(b.name||''));
+
+/* ---------- master mix ---------- */
+const parseNum=s=>parseFloat(String(s??'').replace(',','.'));
+function fmtN(x){if(!isFinite(x))return'–';return String(+x.toPrecision(5))}
+const TOUL={'µl':1,'μl':1,'ul':1,'ml':1000,'l':1e6};
+const toUL=u=>TOUL[String(u||'').toLowerCase()];
+function parseMix(txt){
+  return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+    const p=l.split(/\s*[|\t]\s*/);
+    if(p.length>=3)return{n:p[0],v:parseNum(p[1]),u:p[2]};
+    const m=l.match(/^(.*?)[\s,;:|]+([\d.,]+)\s*(\S+)$/);
+    return m?{n:m[1].trim(),v:parseNum(m[2]),u:m[3]}:null;
+  }).filter(x=>x&&x.n&&isFinite(x.v)&&x.v>=0);
+}
+const mixToText=m=>(m||[]).map(x=>`${x.n} | ${x.v} | ${x.u}`).join('\n');
+function mixTable(rows,n,extra){
+  const k=n*(extra?1.1:1);
+  const big=(v,u)=>toUL(u)===1&&v>=1000?` <span class="hint">(${fmtN(v/1000)} mL)</span>`:'';
+  const allVol=rows.length>0&&rows.every(x=>toUL(x.u));
+  const sum=rows.reduce((a,x)=>a+(toUL(x.u)||0)*x.v,0);
+  return`<table class="mix"><thead><tr><th>Reagent</th><th class="num">Per reaction</th><th class="num">Total (${fmtN(k)}×)</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.n)}</td><td class="num">${fmtN(x.v)} ${esc(x.u)}</td><td class="num tot">${fmtN(x.v*k)} ${esc(x.u)}${big(x.v*k,x.u)}</td></tr>`).join('')}</tbody>${allVol?`<tfoot><tr><td>Total</td><td class="num">${fmtN(sum)} µL</td><td class="num">${fmtN(sum*k)} µL${big(sum*k,'µL')}</td></tr></tfoot>`:''}</table>`;
+}
+let mixSt=LS.get('mix',{n:8,extra:true});
+function mixCard(rows,n,extra,src){
+  return`<div class="card" data-mixsrc="${esc(src)}"><h3>Master mix</h3><p class="hint" style="margin:0">Enter how many reactions you are setting up.</p>
+  <div class="grid2"><div><label style="margin-top:10px">Reactions<input class="mixn" type="number" inputmode="decimal" min="0" step="1" value="${esc(n)}"></label></div>
+  <label class="chk" style="align-self:end"><input class="mixx" type="checkbox"${extra?' checked':''}> +10% extra</label></div>
+  <div class="mixout">${mixTable(rows,n,extra)}</div></div>`;
+}
+
+/* ---------- photos ---------- */
+const PH=new Map();
+async function getPhoto(id){
+  if(PH.has(id))return PH.get(id);
+  let d=null;
+  try{if(mode==='db'){const s=await DB.doc('photos/'+id).get();d=s.exists?s.data().d:null}else d=LS.get('ph.'+id,null)}catch{}
+  if(d)PH.set(id,d);return d;
+}
+function hydratePhotos(){
+  for(const img of document.querySelectorAll('img[data-ph]:not([src])'))getPhoto(img.dataset.ph).then(d=>{if(d)img.src=d;else img.alt='Photo not available'});
+}
+function shrink(file,max=1100,q=.72){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',q))};
+    im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Could not read this image'))};
+    im.src=url;
+  });
+}
+let photoTarget=null;
+async function addPhoto(file){
+  const rid=photoTarget;if(!rid||!file)return;
+  try{
+    const d=await shrink(file),id=uid();
+    if(mode==='db')await DB.doc('photos/'+id).set({d,run:rid,t:Date.now()});
+    else{try{localStorage.setItem('lb.ph.'+id,JSON.stringify(d))}catch{throw new Error('Browser storage is full, photo not saved')}}
+    PH.set(id,d);
+    upd(rid,c=>{c.photos=[...(c.photos||[]),id]});toast('Photo added');
+  }catch(e){toast(e?.code==='quota_exceeded'?'Storage is full: photo not saved.':'Photo not saved: '+(e?.message||e))}
+}
+function thumbs(r){return(r.photos||[]).length?`<div class="thumbs">${r.photos.map(id=>`<img data-ph="${esc(id)}" data-big="${esc(id)}" alt="Run photo">`).join('')}</div>`:''}
+
+/* ---------- calculators ---------- */
+/*CALC-START*/
+const CU={M:1,mM:1e-3,'µM':1e-6,nM:1e-9},VU={L:1,mL:1e-3,'µL':1e-6},MU={g:1,mg:1e-3,'µg':1e-6,ng:1e-9};
+const calc={
+  massG:(mw,c,cu,v,vu)=>c*CU[cu]*v*VU[vu]*mw,
+  concM:(mw,m,mu,v,vu)=>m*MU[mu]/mw/(v*VU[vu]),
+  dil(c1,v1,c2,v2){
+    if(isNaN(c1))return{k:'c1',val:c2*v2/v1};
+    if(isNaN(v1))return{k:'v1',val:c2*v2/c1};
+    if(isNaN(c2))return{k:'c2',val:c1*v1/v2};
+    return{k:'v2',val:c1*v1/c2};
+  },
+  pmol:(ng,bp)=>ng/(660*bp)*1000,
+  ng:(pmol,bp)=>pmol*660*bp/1000,
+  insertNg:(vecNg,vecBp,insBp,ratio)=>ratio*vecNg*insBp/vecBp,
+  serial:(c,f,n)=>Array.from({length:n},(_,i)=>c/Math.pow(f,i+1)),
+};
+/*CALC-END*/
+const fmtMass=g=>{const a=Math.abs(g),[u,f]=a>=1?['g',1]:a>=1e-3?['mg',1e-3]:a>=1e-6?['µg',1e-6]:['ng',1e-9];return fmtN(g/f)+' '+u};
+const fmtVol=L=>{const a=Math.abs(L),[u,f]=a>=1?['L',1]:a>=1e-3?['mL',1e-3]:['µL',1e-6];return fmtN(L/f)+' '+u};
+const fmtConc=M=>{const a=Math.abs(M),[u,f]=a>=1?['M',1]:a>=1e-3?['mM',1e-3]:a>=1e-6?['µM',1e-6]:['nM',1e-9];return fmtN(M/f)+' '+u};
+const need=(v,...ks)=>{if(ks.some(k=>!(v[k]>0)))throw new Error('Fill in all the boxes with positive numbers.')};
+const F=(k,label,o={})=>({k,label,...o});
+const SERU=['M','mM','µM','nM','mg/mL','µg/mL','ng/µL','%','×'],STU=['M','mM','µM','nM','% w/v','× stock'];
+const CARDS=[
+{g:'Solutions',id:'mass',t:'Mass to weigh for a solution',h:'Mass = concentration × volume × MW. Check: 100 mL of 1 M Tris (MW 121.14) is 12.11 g.',
+ f:[F('mw','Molecular weight (g/mol)'),F('c','Concentration',{u:Object.keys(CU),du:'mM'}),F('v','Final volume',{u:Object.keys(VU),du:'mL'})],
+ run(v){need(v,'mw','c','v');return`Weigh <b>${fmtMass(calc.massG(v.mw,v.c,v.c_u,v.v,v.v_u))}</b>, then fill up to ${fmtN(v.v)} ${v.v_u}.`}},
+{g:'Solutions',id:'conc',t:'Concentration from mass',h:'Concentration = mass ÷ MW ÷ volume.',
+ f:[F('mw','Molecular weight (g/mol)'),F('m','Mass',{u:Object.keys(MU),du:'mg'}),F('v','Volume',{u:Object.keys(VU),du:'mL'})],
+ run(v){need(v,'mw','m','v');return`Concentration: <b>${fmtConc(calc.concM(v.mw,v.m,v.m_u,v.v,v.v_u))}</b>`}},
+{g:'Solutions',id:'dil',t:'Dilution (C1·V1 = C2·V2)',h:'Leave exactly one box empty. Use the same unit for both concentrations and for both volumes.',
+ f:[F('c1','Stock C1'),F('v1','Stock volume V1'),F('c2','Final C2'),F('v2','Final volume V2')],
+ run(v){
+  const keys=['c1','v1','c2','v2'],e=keys.filter(k=>isNaN(v[k]));
+  if(e.length!==1)throw new Error('Leave exactly one box empty.');
+  if(keys.some(k=>!isNaN(v[k])&&!(v[k]>0)))throw new Error('Use positive numbers.');
+  const r=calc.dil(v.c1,v.v1,v.c2,v.v2),w={...v,[r.k]:r.val};
+  if(w.c2>w.c1*(1+1e-9))throw new Error('Final concentration cannot be higher than the stock.');
+  const lab={c1:'Stock concentration C1',v1:'Stock volume V1',c2:'Final concentration C2',v2:'Final volume V2'}[r.k];
+  return`${lab}: <b>${fmtN(r.val)}</b><br>Mix <b>${fmtN(w.v1)}</b> of stock with <b>${fmtN(w.v2-w.v1)}</b> of diluent (total ${fmtN(w.v2)}).`}},
+{g:'Solutions',id:'serial',t:'Serial dilution',h:'Each step: transfer 1 part into (factor − 1) parts diluent. Tube 0 is the stock.',
+ f:[F('c','Starting concentration',{u:SERU,du:'mM'}),F('f','Dilution factor',{val:'10'}),F('n','Number of steps',{val:'6'}),F('v','Volume per tube (µL)',{val:'1000'})],
+ run(v){need(v,'c','f','v','n');if(v.f<=1)throw new Error('The dilution factor must be above 1.');const n=Math.min(24,Math.round(v.n)),tr=v.v/v.f;
+  const cs=calc.serial(v.c,v.f,n);
+  return`Per step: <b>${fmtN(tr)} µL</b> from the previous tube + <b>${fmtN(v.v-tr)} µL</b> diluent (${fmtN(v.v)} µL per tube).<table class="mix"><thead><tr><th>Tube</th><th class="num">Concentration</th></tr></thead><tbody><tr><td>0 (stock)</td><td class="num">${fmtN(v.c)} ${esc(v.c_u)}</td></tr>${cs.map((x,i)=>`<tr><td>${i+1}</td><td class="num">${fmtN(x)} ${esc(v.c_u)}</td></tr>`).join('')}</tbody></table>`}},
+{g:'Solutions',id:'buf',t:'Buffer from stock',h:'How much stock goes into the final volume. Check: 1 L of 50 mM Tris from a 1 M stock is 50 mL stock + 950 mL water.',
+ f:[F('cs','Stock concentration',{u:STU,du:'M'}),F('cf','Final concentration',{u:STU,du:'mM'}),F('v','Final volume',{u:Object.keys(VU),du:'mL'})],
+ run(v){need(v,'cs','cf','v');const fam=u=>CU[u]?'molar':u,fac=u=>CU[u]||1;
+  if(fam(v.cs_u)!==fam(v.cf_u))throw new Error('Stock and final units must be of the same kind (both molar, both %, or both ×).');
+  const ratio=v.cf*fac(v.cf_u)/(v.cs*fac(v.cs_u));if(ratio>1+1e-9)throw new Error('Final concentration is higher than the stock.');
+  const V=v.v*VU[v.v_u];return`Add <b>${fmtVol(V*ratio)}</b> stock and <b>${fmtVol(V*(1-ratio))}</b> water (or other components) to make ${fmtVol(V)}.`}},
+{g:'Solutions',id:'pct',t:'Percent solution',h:'% w/v is grams per 100 mL, % v/v is mL per 100 mL. Check: 2% agarose in 50 mL is 1 g.',
+ f:[F('p','Percent (%)'),F('v','Final volume',{u:Object.keys(VU),du:'mL'})],
+ run(v){need(v,'p','v');const mL=v.v*VU[v.v_u]*1000;return`Solid (w/v): <b>${fmtN(v.p/100*mL)} g</b> in ${fmtN(v.v)} ${v.v_u}<br>Liquid (v/v): <b>${fmtVol(v.p/100*mL/1000)}</b> in ${fmtN(v.v)} ${v.v_u}`}},
+{g:'DNA',id:'dna',t:'DNA: ng ↔ pmol',h:'Double-stranded DNA, 660 g/mol per bp. Fill in the length and either ng or pmol. Check: 1 µg of 1000 bp is 1.515 pmol.',
+ f:[F('bp','Length (bp)'),F('ng','Mass (ng)'),F('pmol','Amount (pmol)')],
+ run(v){if(!(v.bp>0))throw new Error('Enter the length in bp.');
+  if(v.ng>0&&!(v.pmol>0)){const p=calc.pmol(v.ng,v.bp);return`${fmtN(v.ng)} ng of ${fmtN(v.bp)} bp = <b>${fmtN(p)} pmol</b> (${fmtN(p*1000)} fmol)`}
+  if(v.pmol>0&&!(v.ng>0))return`${fmtN(v.pmol)} pmol of ${fmtN(v.bp)} bp = <b>${fmtN(calc.ng(v.pmol,v.bp))} ng</b>`;
+  throw new Error('Fill in either ng or pmol, not both.')}},
+{g:'DNA',id:'lig',t:'Ligation: insert amount',h:'Insert ng = ratio × vector ng × insert bp ÷ vector bp. Check: 50 ng of a 3000 bp vector with a 1000 bp insert at 3:1 needs 50 ng insert.',
+ f:[F('vng','Vector (ng)',{val:'50'}),F('vbp','Vector length (bp)'),F('ibp','Insert length (bp)'),F('r','Insert : vector molar ratio',{val:'3'})],
+ run(v){need(v,'vng','vbp','ibp','r');const i=calc.insertNg(v.vng,v.vbp,v.ibp,v.r);
+  return`Insert: <b>${fmtN(i)} ng</b> (${fmtN(calc.pmol(i,v.ibp))} pmol)<br>Vector: ${fmtN(v.vng)} ng (${fmtN(calc.pmol(v.vng,v.vbp))} pmol)`}},
+];
+/* ---------- custom calculators ---------- */
+/*FORMULA-START*/
+function ftok(s){
+  s=s.replace(/×/g,'*').replace(/÷/g,'/');const out=[],re=/\s*(?:(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\.\d+)|([A-Za-z_][A-Za-z0-9_]*)|([-+*\/^(),]))/y;let i=0;
+  while(i<s.length){if(/^\s*$/.test(s.slice(i)))break;re.lastIndex=i;const m=re.exec(s);if(!m)throw new Error('Unexpected character in formula: '+s.slice(i).trim()[0]);i=re.lastIndex;out.push(m[1]!=null?{n:parseFloat(m[1])}:m[2]?{id:m[2]}:{op:m[3]})}
+  return out;
+}
+const FN={sqrt:Math.sqrt,ln:Math.log,log10:Math.log10,log2:Math.log2,exp:Math.exp,abs:Math.abs,round:Math.round,min:Math.min,max:Math.max,pow:Math.pow};
+function evalF(src,vars){
+  const t=ftok(src);let i=0;const peek=()=>t[i],isOp=o=>t[i]&&t[i].op===o;
+  const expect=o=>{if(!isOp(o))throw new Error('Formula: expected "'+o+'"');i++};
+  function expr(){let v=term();while(isOp('+')||isOp('-')){const o=t[i++].op,r=term();v=o==='+'?v+r:v-r}return v}
+  function term(){let v=unary();while(isOp('*')||isOp('/')){const o=t[i++].op,r=unary();v=o==='*'?v*r:v/r}return v}
+  function unary(){if(isOp('-')){i++;return-unary()}if(isOp('+')){i++;return unary()}return pw()}
+  function pw(){const b=atom();if(isOp('^')){i++;return Math.pow(b,unary())}return b}
+  function atom(){
+    const x=peek();if(!x)throw new Error('Formula ends too early');
+    if(x.n!=null){i++;return x.n}
+    if(x.id){i++;
+      if(isOp('(')){i++;const f=FN[x.id];if(!f)throw new Error('Unknown function: '+x.id);const a=[];if(!isOp(')')){a.push(expr());while(isOp(',')){i++;a.push(expr())}}expect(')');return f(...a)}
+      if(x.id==='pi')return Math.PI;
+      if(!(x.id in vars))throw new Error('Unknown name: '+x.id);return vars[x.id]}
+    if(isOp('(')){i++;const v=expr();expect(')');return v}
+    throw new Error('Unexpected "'+(x.op||'')+'" in formula');
+  }
+  const v=expr();if(i<t.length)throw new Error('Unexpected "'+(t[i].op||t[i].id||t[i].n)+'" in formula');return v;
+}
+/*FORMULA-END*/
+function parseCalcInputs(txt){return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split('|').map(x=>x.trim());return{k:p[0],l:p[1]||p[0],d:p[2]||''}})}
+function parseCalcOuts(txt){return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split('|').map(x=>x.trim());return p.length<2?{l:'Result',e:p[0],u:''}:{l:p[0],e:p[1],u:p[2]||''}})}
+const calcInText=a=>(a||[]).map(x=>[x.k,x.l,x.d].join(' | ').replace(/( \| )+$/,'')).join('\n');
+const calcOutText=a=>(a||[]).map(x=>[x.l,x.e,x.u].join(' | ').replace(/( \| )+$/,'')).join('\n');
+function custDef(c){
+  return{id:'u:'+c.id,t:c.name,h:c.note||'',f:c.inputs.map(i=>F(i.k,i.l,{val:i.d})),run(v){
+    const vars={};for(const i of c.inputs){if(isNaN(v[i.k]))throw new Error('Fill in all the boxes.');vars[i.k]=v[i.k]}
+    return c.outs.map(o=>{const r=evalF(o.e,vars);if(!isFinite(r))throw new Error('Not a number (division by zero?)');return`${esc(o.l)}: <b>${fmtN(r)}</b> ${esc(o.u)}`}).join('<br>')}};
+}
+const myCalcs=()=>[...S.calcs.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+function calcCard(c,mine){
+  return`<details class="card" data-calc="${esc(c.id)}"><summary>${esc(c.t)}</summary>${c.h?`<p class="hint" style="margin:0 0 4px">${esc(c.h)}</p>`:''}<div class="grid2">${c.f.map(f=>`<div><label>${esc(f.label)}</label><div class="row" style="flex-wrap:nowrap"><input name="${esc(f.k)}" type="text" inputmode="decimal" autocomplete="off" value="${esc(f.val||'')}">${f.u?`<select name="${esc(f.k)}_u" style="width:auto;flex:none" aria-label="Unit">${f.u.map(u=>`<option${u===f.du?' selected':''}>${esc(u)}</option>`).join('')}</select>`:''}</div></div>`).join('')}</div><div class="out err" aria-live="polite"></div>${mine?`<div class="row" style="margin-top:10px"><button data-editcalc="${esc(mine)}">Edit</button><button class="ghost" data-delcalc="${esc(mine)}" style="color:var(--red)">Delete</button></div>`:''}</details>`;
+}
+function vCalcEdit(){
+  const d=calcDraft;
+  return`<button class="ghost" data-ccancel="1">← Cancel</button><h2 style="margin:8px 0">${d.id?'Edit calculator':'New calculator'}</h2>
+  <form id="cf"><label for="c-name">Name</label><input id="c-name" required value="${esc(d.name)}" placeholder="e.g. Mass for a solution">
+  <label for="c-in">Inputs</label><p class="hint" style="margin:0 0 6px">One per line: <code>variable | label | default (optional)</code>. Variable names use letters, digits and _ only.</p>
+  <textarea id="c-in" placeholder="mw | Molecular weight (g/mol)&#10;c | Concentration (mol/L)&#10;v | Volume (L)">${esc(d.inputs)}</textarea>
+  <label for="c-out">Results</label><p class="hint" style="margin:0 0 6px">One per line: <code>label | formula | unit</code>. Use + − * / ^ ( ) and sqrt, ln, log10, exp, abs, pow, min, max, pi.</p>
+  <textarea id="c-out" placeholder="Mass | mw*c*v | g">${esc(d.outs)}</textarea>
+  <label for="c-note">Note (optional)</label><input id="c-note" value="${esc(d.note)}" placeholder="e.g. Use litres and mol/L">
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save calculator</button><button type="button" data-ccancel="1">Cancel</button></div></form>`;
+}
+function vCalc(){
+  const groups=[...new Set(CARDS.map(c=>c.g))];
+  return`<div id="calc-root"><div class="row"><h2 style="margin-right:auto">Calculation</h2><button class="pri" data-newcalc="1">New calculator</button></div><p class="hint">Results appear as you type. Always double-check before you pipette.</p>${myCalcs().length?`<div class="sec">My calculators</div>`+myCalcs().map(c=>calcCard(custDef(c),c.id)).join(''):`<p class="hint">Need your own formula? Press New calculator, like adding a protocol.</p>`}`+groups.map(g=>`<div class="sec">${esc(g)}</div>`+CARDS.filter(c=>c.g===g).map(c=>calcCard({...c,h:c.h,f:c.f},null)).join('')).join('')+`</div>`;
+}
+function runCalc(card){
+  const cid=card.dataset.calc,def=cid.startsWith('u:')?(S.calcs.get(cid.slice(2))&&custDef(S.calcs.get(cid.slice(2)))):CARDS.find(c=>c.id===cid);if(!def)return;const out=card.querySelector('.out'),v={};
+  for(const f of def.f){v[f.k]=parseNum(card.querySelector(`[name=${f.k}]`).value);if(f.u)v[f.k+'_u']=card.querySelector(`[name=${f.k}_u]`).value}
+  try{out.className='out';out.innerHTML=def.run(v)}catch(e){out.className='out err';out.textContent=e.message}
+}
+
+/* ---------- alarm ---------- */
+let AC=null;
+function unlockAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume?.()}catch{}}
+function beep(){if(!AC)return;try{const t=AC.currentTime;for(let k=0;k<3;k++){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.0001,t+k*.25);g.gain.exponentialRampToValueAtTime(.4,t+k*.25+.02);g.gain.exponentialRampToValueAtTime(.0001,t+k*.25+.18);o.start(t+k*.25);o.stop(t+k*.25+.2)}}catch{}}
+function allTimers(){
+  const out=[];
+  for(const r of active())for(const[i,tm]of Object.entries(r.timers||{})){if(tm.fin)continue;out.push({r,i:+i,tm,left:tm.end?(tm.end-Date.now())/1000:tm.left})}
+  return out.sort((a,b)=>a.left-b.left);
+}
+
+/* ---------- views ---------- */
+function render(){
+  const ae=document.activeElement;
+  if(ae&&$('#main').contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)){dirty=true;return}
+  dirty=false;
+  for(const v of['running','protocols','log','calc','lab'])$('#n-'+v).classList.toggle('on',view===v);
+  const m=$('#main');
+  const keep=view==='calc'?'#calc-root':(view==='lab'&&LABKEEP.has(labTab))?'#lab-root':null;
+  if(keep&&$(keep)&&!calcStale&&!calcDraft&&mode!=='loading')return;
+  if(mode==='loading'){m.innerHTML='<p class="hint">Loading your protocols…</p>';return}
+  m.innerHTML=view==='lab'?vLab():view==='calc'?(calcDraft?vCalcEdit():vCalc()):view==='protocols'?(editDraft?vEdit():openPid?vProto():vProtos()):view==='log'?vLog():vRunning();
+  if(view==='log')$('#q')?.addEventListener('input',e=>{logQ=e.target.value;drawLog()});
+  if(view==='log')drawLog();
+  if(view==='lab'){calcStale=false;LABRUN[labTab]?.()}
+  if(view==='calc'){calcStale=false;document.querySelectorAll('[data-calc]').forEach(runCalc)}
+  hydratePhotos();
+  tick();
+  snap();
+}
+function syncNote(){return mode==='db'?(window.claude?.use?'<p class="status">Synced to the cloud. Anyone you share this page with can see and edit the protocols and log.</p>':'<p class="status">Synced to your Benchmate account. Only you can see your data.</p>'):'<p class="status">Saved in this browser only (cloud sync not available here).</p>'}
+
+function vRunning(){
+  const a=active();
+  if(curRun&&!S.runs.get(curRun)?.status?.startsWith('run'))curRun=null;
+  const r=S.runs.get(curRun)||a[0];
+  if(!r)return`<h2>Nothing running</h2><p class="hint">Pick a protocol and press Start run. Timers keep counting even if you close the page.</p><div class="row"><button class="pri" data-go="protocols">Choose a protocol</button></div>${recent()}${syncNote()}`;
+  curRun=r.id;
+  const st=realSteps(r),nd=st.filter(([,i])=>r.done?.[i]).length,cur=st.find(([,i])=>!r.done?.[i])?.[1];
+  const others=a.filter(x=>x.id!==r.id);
+  return`<div class="hero"><p class="hint" style="margin:0 0 4px">${esc(r.pname)}${r.pver?' v'+r.pver:''} · started ${esc(when(r.started))}</p><h2>${esc(r.title||r.pname)}</h2>
+  <div class="prog"><i style="width:${st.length?nd/st.length*100:0}%"></i></div><p style="margin:8px 0 0;font-weight:600">${nd} of ${st.length} steps done</p></div>
+  ${others.length?`<div class="row" style="margin-bottom:14px"><span class="hint">Also running:</span>${others.map(o=>`<button data-switch="${esc(o.id)}">${esc(o.title||o.pname)}</button>`).join('')}</div>`:''}
+  ${(r.mix||[]).length?`<details class="card" open style="padding-top:0;padding-bottom:6px"><summary>Master mix</summary>${mixCard(r.mix,r.mixN??mixSt.n,r.mixX??mixSt.extra,'r:'+r.id).replace('<div class="card"','<div').replace('<h3>Master mix</h3>','')}</details>`:''}
+  <ol class="steps">${(r.steps||[]).map((x,i)=>x.h?`<li class="sec">${esc(x.t)}</li>`:stepHtml(r,x,i,i===cur)).join('')}</ol>
+  ${detailsHtml(r)}
+  <label for="rnote">Notes</label><textarea id="rnote" placeholder="e.g. used 2 µL template, annealing at 58 °C">${esc(r.notes)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="pri" data-finish="${esc(r.id)}">Finish run</button><button class="danger" data-abort="${esc(r.id)}">Discard run</button><button class="ghost" id="wake">Keep screen on</button></div>`;
+}
+function lotRows(r){return(r.lots||[]).map(l=>`<div class="lot"><input data-lotn placeholder="Reagent" aria-label="Reagent" value="${esc(l.n)}"><input data-lotl placeholder="Lot no." aria-label="Lot number" value="${esc(l.l)}"></div>`).join('')}
+function detailsHtml(r){
+  return`<details class="card" open><summary>Run details</summary>
+  <label for="d-samples">Samples</label><input id="d-samples" data-rf placeholder="e.g. clone 1, clone 2, no-template control" value="${esc(r.samples)}">
+  <label>Reagent lot numbers</label><div id="lots">${lotRows(r)}</div><button type="button" class="ghost" data-addlot="1" style="margin-top:4px">+ Add reagent</button>
+  <label for="d-dev">Deviations from the protocol</label><textarea id="d-dev" data-rf style="min-height:70px" placeholder="e.g. annealing at 58 °C instead of 55 °C">${esc(r.dev)}</textarea>
+  <label>Photos (gel, plate, …)</label>${thumbs(r)}<button type="button" data-photo="${esc(r.id)}">Add photo</button></details>`;
+}
+function stepHtml(r,x,i,isCur){
+  const d=r.done?.[i],tm=(r.timers||{})[i];let t='';
+  if(x.s){
+    if(!tm)t=`<button class="tape" data-tstart="${i}">Start ${esc(fmtD(x.s))}</button>`;
+    else if(tm.fin)t=`<span class="tag ok">Timer done</span><button class="ghost" data-tstart="${i}">Run again</button>`;
+    else t=`<span class="clock" data-clock="${esc(r.id)}:${i}">${fmtT(tm.end?(tm.end-Date.now())/1000:tm.left)}</span>${tm.end?`<button data-tpause="${i}">Pause</button>`:`<button data-tresume="${i}">Resume</button>`}<button data-tadd="${i}">+1 min</button><button class="ghost" data-tstop="${i}">Stop</button>`;
+  }
+  return`<li class="step${d?' done':''}${isCur?' cur':''}"${isCur?' id="cur"':''}><button class="n" data-tick="${i}" aria-label="Mark step done">${d?'✓':realSteps(r).findIndex(([,j])=>j===i)+1}</button><div class="txt">${esc(x.t)}</div>${t?`<div class="tm">${t}</div>`:''}</li>`;
+}
+function recent(){const f=runs().filter(r=>r.status!=='running').sort((a,b)=>(b.ended||0)-(a.ended||0)).slice(0,3);return f.length?`<h3 style="margin-top:28px">Recent runs</h3><div class="list">${f.map(logItem).join('')}</div>`:''}
+
+function vProtos(){
+  const p=protos();
+  return`<div class="row"><h2 style="margin-right:auto">Protocols</h2><button class="pri" data-new="1">New protocol</button></div>
+  ${p.length?`<div class="list">${p.map(x=>{const st=(x.steps||[]).filter(s=>!s.h),tot=st.reduce((a,s)=>a+(s.s||0),0);return`<button class="item" data-open="${esc(x.id)}"><div><div class="t">${esc(x.name)}</div><div class="m">${st.length} steps${tot?' · timers '+esc(fmtD(tot)):''}</div></div>${x.cat?`<span class="tag">${esc(x.cat)}</span>`:''}</button>`}).join('')}</div>`:`<div class="empty">No protocols yet. Press New protocol and paste your steps, one per line.</div>`}
+  ${syncNote()}`;
+}
+function vProto(){
+  const p=S.protocols.get(openPid);if(!p){openPid=null;return vProtos()}
+  let n=0;
+  return`<button class="ghost" data-back="1">← All protocols</button>
+  <div class="row" style="margin:8px 0 6px"><h2 style="margin-right:auto">${esc(p.name)}</h2><span class="tag grp">v${p.ver||1}</span>${p.cat?`<span class="tag">${esc(p.cat)}</span>`:''}</div>
+  ${p.notes?`<pre class="plain hint">${esc(p.notes)}</pre>`:''}
+  ${(p.mix||[]).length?mixCard(p.mix,mixSt.n,mixSt.extra,'p:'+p.id):''}
+  ${histHtml(p)}
+  <div class="row" style="margin:14px 0 18px"><button class="tape" data-start="${esc(p.id)}">Start run</button><button data-edit="${esc(p.id)}">Edit</button><button data-dup="${esc(p.id)}">Duplicate</button><button class="ghost" data-del="${esc(p.id)}" style="color:var(--red)">Delete</button></div>
+  <ol class="steps">${(p.steps||[]).map(x=>x.h?`<li class="sec">${esc(x.t)}</li>`:`<li class="step"><span class="n">${++n}</span><div class="txt">${esc(x.t)}${x.s?` <span class="tag mid">${esc(fmtD(x.s))}</span>`:''}</div></li>`).join('')}</ol>`;
+}
+function vEdit(){
+  const d=editDraft;
+  return`<button class="ghost" data-cancel="1">← Cancel</button><h2 style="margin:8px 0">${d.id?'Edit protocol':'New protocol'}</h2>
+  <form id="ef"><label for="e-name">Name</label><input id="e-name" required value="${esc(d.name)}" placeholder="e.g. Colony PCR">
+  <label for="e-cat">Category</label><input id="e-cat" value="${esc(d.cat)}" placeholder="e.g. DNA, Protein, Cell culture" list="cats"><datalist id="cats">${[...new Set(protos().map(p=>p.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <label for="e-notes">Reagents and notes</label><textarea id="e-notes" placeholder="Kit, buffers, where things are stored…">${esc(d.notes)}</textarea>
+  <label for="e-mix">Master mix (optional)</label>
+  <p class="hint" style="margin:0 0 6px">One reagent per line: name | amount | unit, for example <code>10x buffer | 2.5 | µL</code>. Amounts are per reaction.</p>
+  <textarea id="e-mix" placeholder="10x buffer | 2.5 | µL&#10;dNTPs 10 mM | 0.5 | µL&#10;Water | 19.875 | µL">${esc(d.mix)}</textarea>
+  <label for="e-steps">Steps, one per line</label>
+  <p class="hint" style="margin:0 0 6px">Add a timer by ending a line with [10 min], [30 s] or [1.5 h]. Start a line with # to make a section heading.</p>
+  <textarea id="e-steps" style="min-height:260px" placeholder="# Lysis&#10;Resuspend pellet in 250 µL P1&#10;Add 250 µL P2, invert 6x, wait [5 min]">${esc(d.text)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save protocol</button><button type="button" data-cancel="1">Cancel</button></div></form>`;
+}
+function runDetails(r){
+  const lots=(r.lots||[]).filter(l=>l.l);
+  return[r.samples&&`<b>Samples:</b> ${esc(r.samples)}`,lots.length&&`<b>Lots:</b> ${lots.map(l=>esc(l.n)+' '+esc(l.l)).join(' · ')}`,r.dev&&`<b>Deviations:</b> ${esc(r.dev)}`].filter(Boolean).map(x=>`<p style="margin:8px 0 0">${x}</p>`).join('');
+}
+const sig=p=>JSON.stringify([p.name,p.cat||'',p.notes||'',(p.mix||[]).map(x=>[x.n,x.v,x.u]),(p.steps||[]).map(x=>[x.h?1:0,x.t,x.s||0])]);
+const snapP=p=>({ver:p.ver||1,t:p.updated||0,name:p.name,cat:p.cat||'',notes:p.notes||'',mix:p.mix||[],steps:p.steps||[]});
+function histHtml(p){
+  const h=p.hist||[];if(!h.length)return'';
+  return`<details class="card"><summary>Version history · current v${p.ver||1}</summary><p class="hint" style="margin:0">Every edit keeps the old version. Past runs remember which version they used.</p><div class="list">${[...h].reverse().map(x=>`<button class="item" data-hv="${x.ver}"><div><div class="t">Version ${x.ver}</div><div class="m">${esc(when(x.t))||'earlier'} · ${(x.steps||[]).filter(s=>!s.h).length} steps</div></div></button>`).join('')}</div></details>`;
+}
+function logItem(r){
+  const st=realSteps(r),nd=st.filter(([,i])=>r.done?.[i]).length,dur=r.ended&&r.started?(r.ended-r.started)/1000:0;
+  const oc={worked:['ok','Worked'],partly:['mid','Partly'],failed:['bad','Failed']}[r.outcome];
+  return`<details class="log"><summary><div style="flex:1"><div style="font:700 17px Archivo,sans-serif">${esc(r.title||r.pname)}</div><div class="hint">${esc(when(r.started))}${r.title?' · '+esc(r.pname):''}${r.pver?' · v'+r.pver:''}</div></div>${oc?`<span class="tag ${oc[0]}">${oc[1]}</span>`:''}</summary>
+  <div class="body"><p class="hint" style="margin:0">${nd}/${st.length} steps done${dur?' · took '+esc(fmtD(Math.round(dur/60)*60)||'under a minute'):''}</p>${runDetails(r)}${r.notes?`<pre class="plain">${esc(r.notes)}</pre>`:'<p class="hint">No notes.</p>'}${thumbs(r)}${aiHtml(r)}
+  <div class="row"><button data-lnote="${esc(r.id)}">Edit notes</button><button data-photo="${esc(r.id)}">Add photo</button><button data-export="${esc(r.id)}">Export</button><button data-ask="${esc(r.id)}">Ask assistant</button><button data-rerun="${esc(r.pid)}">Run again</button><button class="ghost" data-ldel="${esc(r.id)}" style="color:var(--red)">Delete</button></div></div></details>`;
+}
+function mdCell(s){return String(s??'').replace(/\|/g,'\\|').replace(/\n/g,' ')}
+function runModel(r){
+  const st=realSteps(r),dur=r.ended&&r.started?Math.round((r.ended-r.started)/60000)*60:0,lots=(r.lots||[]).filter(l=>l.l);
+  return{st,dur,lots,n:r.mixN??1,x:!!r.mixX,oc:{worked:'Worked',partly:'Partly worked',failed:'Failed'}[r.outcome]||''};
+}
+function mdRun(r){
+  const m=runModel(r),L=[];
+  L.push('# '+(r.title||r.pname),'');
+  L.push(`- **Protocol:** ${r.pname}${r.pver?' (v'+r.pver+')':''}`);
+  L.push(`- **Date:** ${when(r.started)}${m.dur?' · duration '+fmtD(m.dur):''}`);
+  if(m.oc)L.push('- **Outcome:** '+m.oc);
+  if(r.samples)L.push('- **Samples:** '+r.samples);
+  if(m.lots.length){L.push('','## Reagent lots','','| Reagent | Lot |','|---|---|',...m.lots.map(l=>`| ${mdCell(l.n)} | ${mdCell(l.l)} |`))}
+  if((r.mix||[]).length){const k=m.n*(m.x?1.1:1);L.push('',`## Master mix (${fmtN(m.n)} reactions${m.x?', +10% extra':''})`,'','| Reagent | Per reaction | Total |','|---|---|---|',...r.mix.map(x=>`| ${mdCell(x.n)} | ${fmtN(x.v)} ${mdCell(x.u)} | ${fmtN(x.v*k)} ${mdCell(x.u)} |`))}
+  L.push('','## Steps','');let i=0;
+  (r.steps||[]).forEach((x,j)=>{if(x.h)L.push('',`### ${x.t}`,'');else{i++;L.push(`- [${r.done?.[j]?'x':' '}] ${i}. ${x.t}${x.s?' ('+fmtD(x.s)+')':''}`)}});
+  if(r.dev)L.push('','## Deviations from the protocol','',r.dev);
+  if(r.notes)L.push('','## Result and notes','',r.notes);
+  if(r.ai)L.push('','## Assistant notes (AI-generated, not verified)','',r.ai.text);
+  if((r.photos||[]).length)L.push('',`_${r.photos.length} photo(s) attached in Benchmate._`);
+  return L.join('\n')+'\n';
+}
+function exportRun(id){
+  const r=S.runs.get(id);if(!r)return;
+  const m=runModel(r),k=m.n*(m.x?1.1:1);let i=0;
+  const html=`<div class="sheet"><div class="row noprint" style="margin-bottom:14px"><button class="pri" data-expprint="1">Print / save as PDF</button><button data-expmd="${esc(id)}">Copy Markdown</button><button data-expclose="1">Close</button></div>
+  <h2>${esc(r.title||r.pname)}</h2>
+  <p style="margin:0">${esc(r.pname)}${r.pver?' · version '+r.pver:''}<br>${esc(when(r.started))}${m.dur?' · duration '+esc(fmtD(m.dur)):''}${m.oc?' · <b>'+esc(m.oc)+'</b>':''}</p>
+  ${r.samples?`<h3>Samples</h3><p style="margin:0">${esc(r.samples)}</p>`:''}
+  ${m.lots.length?`<h3>Reagent lots</h3><table class="mix"><tbody>${m.lots.map(l=>`<tr><td>${esc(l.n)}</td><td>${esc(l.l)}</td></tr>`).join('')}</tbody></table>`:''}
+  ${(r.mix||[]).length?`<h3>Master mix · ${esc(fmtN(m.n))} reactions${m.x?', +10% extra':''}</h3>${mixTable(r.mix,m.n,m.x)}`:''}
+  <h3>Steps</h3><ul style="list-style:none;padding:0">${(r.steps||[]).map((x,j)=>x.h?`<li style="margin-top:10px"><b>${esc(x.t)}</b></li>`:`<li>${r.done?.[j]?'☑':'☐'} ${++i}. ${esc(x.t)}${x.s?' <i>('+esc(fmtD(x.s))+')</i>':''}</li>`).join('')}</ul>
+  ${r.dev?`<h3>Deviations from the protocol</h3><pre class="plain">${esc(r.dev)}</pre>`:''}
+  ${r.notes?`<h3>Result and notes</h3><pre class="plain">${esc(r.notes)}</pre>`:''}
+  ${r.ai?`<h3>Assistant notes (AI-generated, not verified)</h3><pre class="plain">${esc(r.ai.text)}</pre>`:''}
+  ${(r.photos||[]).length?`<h3>Photos</h3><div>${r.photos.map(p=>`<img data-ph="${esc(p)}" alt="Run photo">`).join('')}</div>`:''}
+  <details class="noprint" style="margin-top:20px"><summary>Markdown text</summary><textarea readonly id="mdbox">${esc(mdRun(r))}</textarea></details></div>`;
+  const e=$('#exp');e.innerHTML=html;e.hidden=false;e.scrollTop=0;hydratePhotos();
+}
+function vLog(){
+  return`<div class="row"><h2 style="margin-right:auto">Experiment log</h2><button data-aigen="1">Ask assistant</button><button data-copylog="1">Copy as text</button></div>
+  <label for="q" class="hint" style="font-weight:500">Search runs, samples and notes</label><input id="q" type="search" value="${esc(logQ)}" placeholder="e.g. miniprep, pUC19, lot number, failed">
+  <div id="loglist" class="list"></div>`;
+}
+function logRuns(){const q=logQ.trim().toLowerCase();return runs().filter(r=>r.status!=='running').sort((a,b)=>(b.started||0)-(a.started||0)).filter(r=>!q||[r.title,r.pname,r.notes,r.outcome,r.samples,r.dev,(r.lots||[]).map(l=>l.n+' '+l.l).join(' '),r.ai?.text].join(' ').toLowerCase().includes(q))}
+function drawLog(){const l=$('#loglist');if(!l)return;const f=logRuns();l.innerHTML=f.length?f.map(logItem).join(''):`<div class="empty">${logQ?'No runs match.':'Finished runs land here, with their notes and outcome.'}</div>`}
+
+/* ---------- assistant ---------- */
+let SM,aiCtl=null,aiRid=null,aiBusy=false;const GEN={chat:[]};
+const smp=async()=>{if(SM===undefined){try{SM=(await window.claude?.use?.('sample'))||null}catch{SM=null}}return SM};
+const aiErr=c=>({not_granted:'Claude access was not allowed for this page.',sampling_disabled:'Claude is not available for your account.',rate_limited:'Too many requests, or your usage limit is reached. Try again later.',session_expired:'Please sign in again.',refused:'Claude declined this request.',empty_completion:'No answer came back. Try rephrasing.',upstream_error:'Connection problem. Try again.',prompt_too_large:'Too much text to send.',image_rejected:'A photo could not be sent.'}[c]||'The assistant could not answer.');
+const AIRULES=lang=>`You are a careful bench assistant for a molecular biology student in Göttingen, Germany. You help interpret one experiment and troubleshoot.
+Rules:
+- Use only the facts given below. Never invent measurements, band sizes, concentrations, sequences, catalog numbers or literature references.
+- If the data are not enough to decide, say so plainly, and name exactly which extra information or control would settle it (for example a ladder lane, a no-template control, A260/280, a positive control).
+- List likely causes, most likely first, each with how to test it. Then give concrete next steps. If it worked, say what to verify next.
+- Say when you are unsure. For photos, describe only what you can actually see and say if the resolution or missing ladder prevents sizing bands.
+- Mention safety only when relevant (ethidium bromide, UV, phenol, etc.).
+- You do not replace the supervisor or the manufacturer's manual; say when something must be checked there.
+- Format: plain text only, no markdown symbols such as ** or #. Short lines, bullets start with "- ". Keep it under about 250 words unless asked for more.
+- Language: ${lang==='tr'?'Turkish':lang==='de'?'German':'English'}.`;
+function runContext(r,photoNote){
+  const m=runModel(r),dn=m.st.filter(([,i])=>r.done?.[i]),p=S.protocols.get(r.pid);
+  const L=['RUN DATA (entered by the student; "not recorded" means unknown):',
+   `Protocol: ${r.pname}${r.pver?' version '+r.pver:''}`,`Run name: ${r.title||'not recorded'}`,`Date: ${when(r.started)}${m.dur?', duration '+fmtD(m.dur):''}`,
+   `Outcome chosen by student: ${m.oc||'not recorded'}`,`Samples: ${r.samples||'not recorded'}`,
+   `Reagent lots: ${m.lots.length?m.lots.map(l=>l.n+' '+l.l).join('; '):'not recorded'}`];
+  if(p?.notes)L.push('Protocol notes: '+p.notes.slice(0,1200));
+  if((r.mix||[]).length)L.push(`Master mix per reaction (${fmtN(m.n)} reactions prepared${m.x?', +10% extra':''}): `+r.mix.map(x=>`${x.n} ${fmtN(x.v)} ${x.u}`).join('; '));
+  L.push(`Steps: ${dn.length} of ${m.st.length} marked done.`);
+  L.push((r.steps||[]).map((x,j)=>x.h?'['+x.t+']':'- '+x.t+(x.s?' ('+fmtD(x.s)+')':'')+(r.done?.[j]?' [done]':' [not marked done]')).join('\n').slice(0,3000));
+  L.push('Deviations from protocol: '+(r.dev||'none recorded'));
+  L.push('Result and notes: '+(r.notes||'not recorded'));
+  L.push(photoNote||'Photos: '+((r.photos||[]).length?(r.photos.length+' recorded but not sent'):'none'));
+  return L.join('\n');
+}
+const dataToBlob=d=>{const[h,b]=d.split(','),bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:h.match(/:(.*?);/)[1]})};
+function aiHtml(r){
+  if(!r.ai&&!(r.chat||[]).length)return'';
+  return`<details style="margin-top:8px"><summary class="hint" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Assistant notes (AI-generated, not verified)</summary>${r.ai?`<pre class="plain">${esc(r.ai.text)}</pre>`:''}${(r.chat||[]).map(c=>`<p class="hint" style="margin:10px 0 0">Q: ${esc(c.q)}</p><pre class="plain">${esc(c.a)}</pre>`).join('')}</details>`;
+}
+async function openAssistant(rid){
+  if(!await smp()){toast('The AI assistant only works inside Claude, not on this website');return}
+  aiRid=rid;const r=rid?S.runs.get(rid):null;if(rid&&!r)return;
+  const T=r||GEN,bub=(q,a)=>`<div class="card" style="margin:8px 0"><div class="hint">${esc(q)}</div><pre class="plain">${esc(a)}</pre></div>`;
+  const lang=LS.get('lang','en');
+  dialog_ai(`<h3>${r?esc(r.title||r.pname):'Lab assistant'}</h3>
+  <p class="hint" style="margin:6px 0">AI-generated: it can be wrong. Check against your protocol and your supervisor before acting.${r?.photos?.length?' Photos of this run are sent to Claude when you analyse.':''}</p>
+  <div class="row"><select id="ai-lang" style="width:auto" aria-label="Answer language"><option value="en"${lang==='en'?' selected':''}>English</option><option value="tr"${lang==='tr'?' selected':''}>Türkçe</option><option value="de"${lang==='de'?' selected':''}>Deutsch</option></select>${r?`<button class="tape" data-aifirst="1">${r.ai?'Analyse again':'Interpret this run'}</button>`:''}</div>
+  <div id="ai-log">${r?.ai?bub('Interpret this run',r.ai.text):''}${(T.chat||[]).map(c=>bub(c.q,c.a)).join('')}</div>
+  <form id="ai-form" class="aiq"><input id="ai-q" placeholder="${r?'Ask a follow-up, e.g. why no band?':'Ask a bench question…'}" autocomplete="off"><button class="pri" type="submit">Send</button></form>
+  <div class="row" style="margin-top:12px"><button class="ghost" data-aistop="1">Stop</button><button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+}
+function dialog_ai(html){
+  const d=$('#dlg');d.innerHTML=html;d.showModal?.();
+  $('#ai-form').addEventListener('submit',e=>{e.preventDefault();const i=$('#ai-q'),q=i.value.trim();if(!q||aiBusy)return;i.value='';aiAsk(q,false)});
+  $('#ai-lang').addEventListener('change',e=>LS.set('lang',e.target.value));
+}
+$('#dlg').addEventListener('close',()=>{aiCtl?.abort()});
+async function aiAsk(q,first){
+  if(aiBusy)return;const sm=await smp();if(!sm)return;
+  const r=aiRid?S.runs.get(aiRid):null,T=r||GEN,log=$('#ai-log');if(!log)return;
+  const box=document.createElement('div');box.className='card';box.style.margin='8px 0';box.innerHTML='<div class="hint"></div><pre class="plain"></pre>';
+  box.firstChild.textContent=first?'Interpret this run':q;const out=box.lastChild;out.textContent='Thinking…';log.append(box);box.scrollIntoView?.({block:'end'});
+  let images,photoNote;
+  if(first&&r?.photos?.length){try{const lim=await sm.limits();if(lim?.images){const ids=r.photos.slice(-Math.min(2,lim.images.maxCount));const ds=(await Promise.all(ids.map(getPhoto))).filter(Boolean);if(ds.length){images=ds.map(dataToBlob);photoNote=`Photos: ${ds.length} photo(s) of this run are attached (for example a gel). Describe only what is visible.`}}}catch{}}
+  const head=AIRULES($('#ai-lang').value)+'\n\n'+(r?runContext(r,photoNote):'No run is selected: this is a general bench question.');
+  const turns=[{role:'user',content:first?head+'\n\nTask: Interpret this run. Start with one line on what the data suggest, or that they are inconclusive. Then likely causes (only if it partly worked or failed, or deviations could matter), then next steps.':head}];
+  if(!first){if(r?.ai)turns.push({role:'assistant',content:r.ai.text});for(const c of(T.chat||[]).slice(-6))turns.push({role:'user',content:c.q},{role:'assistant',content:c.a});turns.push({role:'user',content:q})}
+  aiCtl=new AbortController();aiBusy=true;document.querySelectorAll('#dlg [data-aifirst],#dlg #ai-form button').forEach(b=>b.disabled=true);
+  try{
+    const res=await sm(turns,{cache:false,signal:aiCtl.signal,images,onText:({text})=>{out.textContent=text}});
+    out.textContent=res.text+(res.truncated?'\n\n[Cut short. Ask me to continue.]':'');
+    if(r){first?upd(r.id,c=>{c.ai={t:Date.now(),text:res.text}}):upd(r.id,c=>{c.chat=[...(c.chat||[]),{q,a:res.text,t:Date.now()}].slice(-20)})}
+    else if(!first)GEN.chat.push({q,a:res.text});
+  }catch(e){out.textContent=(e?.text?e.text+'\n\n':'')+(e?.code==='cancelled'?'[Stopped]':aiErr(e?.code))}
+  finally{aiBusy=false;aiCtl=null;document.querySelectorAll('#dlg [data-aifirst],#dlg #ai-form button').forEach(b=>b.disabled=false)}
+}
+
+/* ---------- lab hub ---------- */
+let labTab='primers';
+const LABVIEWS={},LABNAMES={},LABRUN={},LABKEEP=new Set(['primers']);
+function labReg(id,name,view,run,keep){LABVIEWS[id]=view;LABNAMES[id]=name;if(run)LABRUN[id]=run;if(keep)LABKEEP.add(id)}
+function vLab(){
+  return`<div id="lab-root"><div class="pills">${Object.keys(LABVIEWS).map(k=>`<button data-labtab="${k}"${k===labTab?' class="on"':''}>${esc(LABNAMES[k])}</button>`).join('')}</div>${(LABVIEWS[labTab]||LABVIEWS.primers)()}</div>`;
+}
+/* primers */
+
+const NN={AA:[-7.9,-22.2],TT:[-7.9,-22.2],AT:[-7.2,-20.4],TA:[-7.2,-21.3],CA:[-8.5,-22.7],TG:[-8.5,-22.7],GT:[-8.4,-22.4],AC:[-8.4,-22.4],CT:[-7.8,-21.0],AG:[-7.8,-21.0],GA:[-8.2,-22.2],TC:[-8.2,-22.2],CG:[-10.6,-27.2],GC:[-9.8,-24.4],GG:[-8.0,-19.9],CC:[-8.0,-19.9]};
+const CMP={A:'T',T:'A',G:'C',C:'G'};
+const rcomp=s=>s.split('').reverse().map(c=>CMP[c]).join('');
+function tmNN(seq,o={}){
+  const na=o.na??50,mg=o.mg??0,dntp=o.dntp??0,nM=o.nM??250;
+  let H=0,S=0;
+  for(let i=0;i<seq.length-1;i++){const[h,s]=NN[seq.slice(i,i+2)];H+=h;S+=s}
+  for(const e of[seq[0],seq[seq.length-1]]){if(e==='G'||e==='C'){H+=0.1;S-=2.8}else{H+=2.3;S+=4.1}}
+  const self=seq===rcomp(seq);if(self)S-=1.4;
+  const eq=na+120*Math.sqrt(Math.max(mg-dntp,0));
+  S+=0.368*(seq.length-1)*Math.log(eq/1000);
+  const Ct=nM*1e-9;
+  return H*1000/(S+1.987*Math.log(self?Ct:Ct/4))-273.15;
+}
+const gcPct=s=>100*(s.match(/[GC]/g)||[]).length/s.length;
+function duplex(a,b){
+  const r=rcomp(b);let best=0,best3=0;
+  for(let i=0;i<a.length;i++)for(let j=0;j<r.length;j++){
+    if(i>0&&j>0&&a[i-1]===r[j-1])continue;
+    let L=0;while(i+L<a.length&&j+L<r.length&&a[i+L]===r[j+L])L++;
+    if(!L)continue;
+    best=Math.max(best,L);
+    if(i+L===a.length||j===0)best3=Math.max(best3,L);
+  }
+  return{len:best,len3:best3};
+}
+function hairpin(s){
+  const n=s.length;let best={k:0,end3:false},best3=0;
+  for(let i=0;i<n;i++)for(let j=i+4;j<n;j++){
+    let k=0;while(i+k<j-k&&CMP[s[i+k]]===s[j-k])k++;
+    while(k>0&&(j-i-2*k+1)<3)k--;
+    if(k>best.k)best={k,end3:j===n-1};
+    if(j===n-1&&k>best3)best3=k;
+  }
+  return{k:best.k,k3:best3};
+}
+
+
+let prSeq={f:'',r:''};
+function cleanP(t){const s=String(t).split('\n').filter(l=>!l.trim().startsWith('>')).join('').toUpperCase().replace(/[^A-Z]/g,'');return{seq:s,bad:[...new Set(s.replace(/[ACGT]/g,''))]}}
+function vPrimers(){
+  const st=LS.get('psalt',{na:50,mg:1.5,dntp:0.8,nM:250});
+  const inp=(k,l,u)=>`<div><label>${l}</label><div class="row" style="flex-wrap:nowrap"><input data-ps="${k}" type="text" inputmode="decimal" value="${esc(st[k])}"><span class="hint">${u}</span></div></div>`;
+  return`<h2>Primers</h2><p class="hint">Paste a primer, 5′→3′. Add a second one to check a pair.</p>
+  <label for="pr-f">Forward primer</label><textarea id="pr-f" class="seq" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="e.g. AGAGTTTGATCCTGGCTCAG">${esc(prSeq.f)}</textarea>
+  <label for="pr-r">Reverse primer (optional)</label><textarea id="pr-r" class="seq" spellcheck="false" autocapitalize="characters" autocomplete="off">${esc(prSeq.r)}</textarea>
+  <details class="card"><summary>Reaction conditions</summary><div class="grid2">${inp('na','Na⁺ / K⁺','mM')}${inp('mg','Mg²⁺','mM')}${inp('dntp','dNTPs (total)','mM')}${inp('nM','Primer','nM')}</div><p class="hint" style="margin:6px 0 0">Defaults suit a standard Taq buffer. Check your polymerase's buffer.</p></details>
+  <div id="pr-out"></div>
+  <p class="hint">Tm: SantaLucia 1998 nearest-neighbour model, salt correction after von Ahsen (Mg²⁺ minus dNTPs counted as Na⁺ equivalent). Checked against Biopython for several sequences. Hairpin and dimer checks are quick heuristics (longest complementary stretch), not free-energy calculations. For important primers also use Primer-BLAST and OligoAnalyzer. Your polymerase maker's Tm calculator can differ by several °C, especially for Q5 and Phusion.</p>`;
+}
+function primerChecks(p,o){
+  const L=p.length,gc=gcPct(p),L5=[],W=(t)=>L5.push({l:'warn',t}),I=(t)=>L5.push({l:'info',t}),K=(t)=>L5.push({l:'ok',t});
+  if(L<18)W('Short ('+L+' nt): may bind non-specifically. 18–30 nt is usual.');else if(L>30)I('Long ('+L+' nt): fine for some uses, but Tm calculations get less reliable.');else K('Length '+L+' nt is in the usual range.');
+  if(gc<40||gc>60)W('GC content '+fmtN(gc)+'% is outside 40–60%.');else K('GC content is in the usual 40–60% range.');
+  const last5=p.slice(-5),g5=(last5.match(/[GC]/g)||[]).length;
+  if(g5>3)W('More than 3 G/C in the last 5 bases at the 3′ end: may prime at wrong sites.');
+  else if(g5===0)I('No G/C in the last 5 bases at the 3′ end: weak 3′ end.');
+  else if(/[GC]$/.test(p))K('3′ end is G or C (a "GC clamp").');
+  else I('3′ end is A or T: a G or C last base often primes better.');
+  if(/(.)\1{3,}/.test(p))W('Run of 4 or more identical bases.');
+  if(/(..)\1{3,}/.test(p))W('Repeated dinucleotide (4 or more times).');
+  const h=hairpin(p);
+  if(h.k3>=4)W('Possible hairpin: a '+h.k3+'-bp stem includes the 3′ end.');
+  else if(h.k>=6)W('Possible hairpin with a '+h.k+'-bp stem.');
+  else if(h.k>=4)I('Small possible hairpin ('+h.k+'-bp stem), probably harmless.');
+  const d=duplex(p,p);
+  if(d.len3>=4)W('Possible self-dimer: '+d.len3+' complementary bases involve the 3′ end.');
+  else if(d.len>=6)W('Possible self-dimer with '+d.len+' complementary bases.');
+  return L5;
+}
+const checkList=a=>`<ul class="chk3">${a.map(x=>`<li><span class="tag ${x.l==='warn'?'bad':x.l==='ok'?'ok':'mid'}">${x.l==='warn'?'Check':x.l==='ok'?'OK':'Note'}</span><span>${esc(x.t)}</span></li>`).join('')}</ul>`;
+function primerCard(name,c,o){
+  if(c.bad.length)return`<div class="card"><h3>${name}</h3><p style="margin:0">Only A, C, G and T are supported. Found: ${esc(c.bad.join(', '))}.</p></div>`;
+  if(c.seq.length<10)return`<div class="card"><h3>${name}</h3><p class="hint" style="margin:0">Too short for a reliable Tm (at least 10 nt).</p></div>`;
+  const tm=tmNN(c.seq,o);
+  return`<div class="card"><h3>${name}</h3><table class="mix"><tbody><tr><td>Length</td><td class="num">${c.seq.length} nt</td></tr><tr><td>GC content</td><td class="num">${fmtN(gcPct(c.seq))} %</td></tr><tr><td>Tm</td><td class="num tot">${fmtN(Math.round(tm*10)/10)} °C</td></tr></tbody></table>${checkList(primerChecks(c.seq,o))}</div>`;
+}
+function runPrimers(){
+  const out=$('#pr-out');if(!out)return;
+  const st={};for(const el of document.querySelectorAll('[data-ps]')){const v=parseNum(el.value);st[el.dataset.ps]=isFinite(v)&&v>=0?v:0}
+  if(!(st.nM>0))st.nM=250;if(!(st.na>0))st.na=50;
+  LS.set('psalt',st);
+  const f=cleanP(prSeq.f),r=cleanP(prSeq.r);let h='';
+  if(!f.seq&&!r.seq){out.innerHTML='';return}
+  if(f.seq)h+=primerCard('Forward primer',f,st);
+  if(r.seq)h+=primerCard('Reverse primer',r,st);
+  const ok=c=>c.seq.length>=10&&!c.bad.length;
+  if(ok(f)&&ok(r)){
+    const t1=tmNN(f.seq,st),t2=tmNN(r.seq,st),dt=Math.abs(t1-t2),lo=Math.min(t1,t2),ck=[];
+    if(dt>5)ck.push({l:'warn',t:'Tm differ by '+fmtN(Math.round(dt*10)/10)+' °C. Aim for within 2–5 °C.'});else ck.push({l:'ok',t:'Tm difference is '+fmtN(Math.round(dt*10)/10)+' °C.'});
+    const x=duplex(f.seq,r.seq);
+    if(x.len3>=4)ck.push({l:'warn',t:'Possible primer-dimer: '+x.len3+' complementary bases involve a 3′ end.'});
+    else if(x.len>=6)ck.push({l:'warn',t:'Possible cross-dimer with '+x.len+' complementary bases.'});
+    else ck.push({l:'ok',t:'No obvious primer-dimer (longest complementary stretch '+x.len+' bp).'});
+    h+=`<div class="card"><h3>Pair</h3><p style="margin:0">Start annealing around <b>${fmtN(Math.round((lo-3)*2)/2)} °C</b> (lower Tm minus 3 °C), then try a gradient of ±3 °C.</p>${checkList(ck)}</div>`;
+  }
+  out.innerHTML=h;
+}
+/* primer design */
+
+function evalPrimer(seq,salt,o,lvl){
+  const tm=tmNN(seq,salt),gc=gcPct(seq),L=seq.length,why=[];
+  const lim=[{t:3,g:[o.gcMin,o.gcMax],hp3:4,hp:6,d3:4,d:7,run:4},{t:6,g:[30,70],hp3:5,hp:7,d3:5,d:8,run:5},{t:99,g:[0,100],hp3:99,hp:99,d3:99,d:99,run:99}][lvl];
+  if(Math.abs(tm-o.tmOpt)>lim.t)why.push('tm');
+  if(gc<lim.g[0]||gc>lim.g[1])why.push('gc');
+  const run=(seq.match(/(.)\1*/g)||[]).reduce((m,x)=>Math.max(m,x.length),0);
+  if(run>=lim.run)why.push('run');
+  if((seq.slice(-5).match(/[GC]/g)||[]).length>3&&lvl<2)why.push('gc3');
+  const h=hairpin(seq),d=duplex(seq,seq);
+  if(h.k3>=lim.hp3||h.k>=lim.hp)why.push('hairpin');
+  if(d.len3>=lim.d3||d.len>=lim.d)why.push('dimer');
+  const clamp=/[GC]$/.test(seq)?0:0.5;
+  const pen=Math.abs(tm-o.tmOpt)+Math.abs(L-22)+0.05*Math.abs(gc-50)+clamp+0.3*Math.max(0,h.k-2)+0.2*Math.max(0,d.len-3);
+  return{seq,tm,gc,len:L,pen,why};
+}
+function designPrimers(tpl,o){
+  const n=tpl.length,res={pairs:[],level:0,msg:''};
+  const s0=o.s,e1=o.e; // region [s0,e1) 0-based
+  const salt=o.salt;
+  const fwdCand=[],revCand=[];
+  const winL=o.mode==='ends'?s0:Math.max(0,s0-(o.sizeMax-(e1-s0))),winR=o.mode==='ends'?e1:Math.min(n,e1+(o.sizeMax-(e1-s0)));
+  for(let len=o.minLen;len<=o.maxLen;len++){
+    if(o.mode==='ends'){
+      if(s0+len<=n)fwdCand.push({i:s0,len});
+      if(e1-len>=0)revCand.push({j:e1,len});
+    }else{
+      for(let i=winL;i+len<=s0;i++)fwdCand.push({i,len});
+      for(let j=e1+len;j<=winR;j++)revCand.push({j,len});
+    }
+  }
+  for(const c of fwdCand)c.seq=tpl.slice(c.i,c.i+c.len);
+  for(const c of revCand)c.seq=rcomp(tpl.slice(c.j-c.len,c.j));
+  const bad=c=>/[^ACGT]/.test(c.seq);
+  const F0=fwdCand.filter(c=>!bad(c)),R0=revCand.filter(c=>!bad(c));
+  for(let lvl=0;lvl<3;lvl++){
+    const ev=(c)=>Object.assign(c,evalPrimer(c.seq,salt,o,lvl));
+    const F=F0.map(c=>ev({...c})).filter(c=>!c.why.length).sort((a,b)=>a.pen-b.pen).slice(0,40);
+    const R=R0.map(c=>ev({...c})).filter(c=>!c.why.length).sort((a,b)=>a.pen-b.pen).slice(0,40);
+    const maxDT=[o.maxDT,o.maxDT+2,99][lvl],P=[];
+    for(const f of F)for(const r of R){
+      const size=r.j-f.i;if(size<(o.mode==='ends'?0:o.sizeMin)||size>(o.mode==='ends'?1e9:o.sizeMax))continue;
+      const dT=Math.abs(f.tm-r.tm);if(dT>maxDT)continue;
+      const x=duplex(f.seq,r.seq);
+      if(lvl<2&&(x.len3>=(lvl?5:4)||x.len>=(lvl?9:8)))continue;
+      P.push({f,r,size,dT,x,pen:f.pen+r.pen+dT});
+    }
+    P.sort((a,b)=>a.pen-b.pen||a.size-b.size);
+    const pick=[];
+    for(const p of P){if(pick.every(q=>Math.abs(q.f.i-p.f.i)>3||Math.abs(q.r.j-p.r.j)>3||q.f.len===p.f.len&&false))pick.push(p);if(pick.length>=(o.maxPairs||5))break}
+    if(pick.length){res.pairs=pick;res.level=lvl;break}
+  }
+  return res;
+}
+
+
+
+/* Extra 5' bases = fewest bases giving "+++" (50-100% cleaved) in NEB's "Cleavage Close to the End of DNA Fragments" table (1-5 bp tested, oligo substrate, 10 U/pmol, 60 min).
+   u: never reached +++ within 5 bp: NEB's general rule (about 6 bp) is used. t2: type IIS, NEB suggests 6 bp for Golden Gate. hf: the table lists the -HF version only. */
+const ENZ={
+ EcoRI:{s:'GAATTC',fl:5},BamHI:{s:'GGATCC',fl:3},HindIII:{s:'AAGCTT',fl:3},XhoI:{s:'CTCGAG',fl:4},
+ NotI:{s:'GCGGCCGC',fl:6,u:1},NdeI:{s:'CATATG',fl:3},SalI:{s:'GTCGAC',fl:3},XbaI:{s:'TCTAGA',fl:6,u:1},
+ KpnI:{s:'GGTACC',fl:2,hf:1},SacI:{s:'GAGCTC',fl:3,hf:1},NheI:{s:'GCTAGC',fl:3,hf:1},BglII:{s:'AGATCT',fl:2},
+ PstI:{s:'CTGCAG',fl:2},SpeI:{s:'ACTAGT',fl:6,u:1,hf:1},AgeI:{s:'ACCGGT',fl:2,hf:1},AscI:{s:'GGCGCGCC',fl:1},
+ MluI:{s:'ACGCGT',fl:3,hf:1},EcoRV:{s:'GATATC',fl:5},SmaI:{s:'CCCGGG',fl:1},XmaI:{s:'CCCGGG',fl:1},NcoI:{s:'CCATGG',fl:3},
+ BsaI:{s:'GGTCTC',fl:6,t2:1},BsmBI:{s:'CGTCTC',fl:6,t2:1}
+};
+const FLANKS=['TATCGA','GCATCA','ATCAGT','CTAGAC','TGACTA','AGCTAC'];
+const sitesIn=(seq,s)=>{const re=rcomp(s)===s?[s]:[s,rcomp(s)];let c=0;for(const x of re){let i=-1;while((i=seq.indexOf(x,i+1))>=0)c++}return c};
+function buildOligos(insert,pair,cl){
+  const notes=[],ok=(t)=>notes.push({l:'ok',t}),warn=(t)=>notes.push({l:'warn',t}),info=(t)=>notes.push({l:'info',t});
+  const fe=ENZ[cl.fe],re=ENZ[cl.re];
+  const fsp=cl.frame&&cl.mode==='ends'?(4-cl.fpos)%3:0,rsp=cl.frame&&cl.mode==='ends'?(cl.rpos-1)%3:0;
+  const mk=(enz,nb,rev,spacer,kozak,bind)=>{
+    const P=[];
+    if(!enz&&!kozak&&!spacer)return[{k:'b',s:bind}];
+    let site='',fl='',n=0;
+    if(enz){n=nb!=null&&nb>=0?nb:enz.fl;site=rev?rcomp(enz.s):enz.s}
+    for(const c of FLANKS){const f=c.slice(0,n)||'';const oligo=f+site+(rev?rcomp(spacer):spacer)+(kozak||'')+bind;
+      const extra=Object.entries(ENZ).filter(([k,e])=>enz&&e.s!==enz.s&&sitesIn(oligo,e.s)>sitesIn(bind,e.s));
+      fl=f;if(!extra.length)break}
+    if(fl)P.push({k:'fl',s:fl});if(site)P.push({k:'site',s:site});
+    if(spacer)P.push({k:'sp',s:rev?rcomp(spacer):spacer});if(kozak)P.push({k:'kz',s:kozak});
+    P.push({k:'b',s:bind});return P;
+  };
+  const SP=['','G','GC'];
+  const fParts=mk(fe,cl.fb,false,SP[fsp],(cl.kozak&&cl.mode==='ends')?'GCCACC':'',pair.f.seq);
+  const rParts=mk(re,cl.rb,true,SP[rsp],'',pair.r.seq);
+  const full=P=>P.map(x=>x.s).join('');
+  const f={parts:fParts,full:full(fParts)},r={parts:rParts,full:full(rParts)};
+  // checks
+  if(cl.fe&&cl.re&&cl.fe===cl.re)info('Both primers use '+cl.fe+': cloning will not be directional.');
+  for(const [name,e] of[[cl.fe,fe],[cl.re,re]]){
+    if(!e)continue;
+    const c=sitesIn(insert,e.s);
+    if(c)warn(name+' also cuts inside your insert ('+c+' site'+(c>1?'s':'')+'). Choose another enzyme or digest partially.');
+    if(e.u)info(name+' did not reach high cleavage within 5 extra bases in NEB\'s test, so '+e.fl+' are used (NEB general rule).');
+    if(e.t2)info(name+' is Type IIS: its cut site lies outside the recognition site. Check the overhang design for Golden Gate in your assembly tool.');
+  }
+  for(const [nm,o] of[['Forward',f],['Reverse',r]]){
+    const bind=o.parts.find(p=>p.k==='b').s;
+    const others=[...new Set(Object.entries(ENZ).filter(([k,e])=>sitesIn(o.full,e.s)>sitesIn(bind,e.s)&&!(nm==='Forward'?cl.fe&&ENZ[cl.fe].s===e.s:cl.re&&ENZ[cl.re].s===e.s)).map(([k,e])=>k))];
+    if(others.length)warn(nm+' oligo also contains a site for '+others.join(', ')+' (created by the added bases).');
+  }
+  if(cl.kozak&&cl.mode==='ends'){if(!/^ATG/.test(insert))warn('Kozak is added before the first base of your region, but the region does not start with ATG.');else ok('Kozak GCCACC sits directly before the ATG.')}
+  if(cl.frame&&cl.mode==='ends'){
+    if(insert.length%3)warn('Region length ('+insert.length+' nt) is not a multiple of 3: the reading frame will shift.');
+    if(!cl.kozak){info(fsp?'Forward: '+fsp+' spacer base'+(fsp>1?'s':'')+' ('+SP[fsp]+') added after the site to put the insert in frame with the vector.':'Forward: insert starts at a codon boundary, no spacer needed.')}
+    info(rsp?'Reverse: '+rsp+' spacer base'+(rsp>1?'s':'')+' added before the site so the downstream tag stays in frame.':'Reverse: no spacer needed before the site.');
+    info('Spacer bases are placeholders. Translate the construct in SnapGene to confirm the frame and that no stop codon is created at the junctions.');
+  }
+  return{f,r,notes};
+}
+
+
+let prMode='check',prDesHtml='';
+const prDes={tpl:'',mode:'ends',from:'',to:'',smin:'100',smax:'1000',tm:'60',dt:'3',fe:'',re:'',fb:'',rb:'',kozak:false,frame:false,fpos:'1',rpos:'1',stop:'keep'};
+const enzOpts=v=>`<option value="">None</option>`+Object.keys(ENZ).map(k=>`<option value="${k}"${k===v?' selected':''}>${k} (${ENZ[k].s})</option>`).join('');
+function vDesign(){
+  const D=prDes,fld=(k,l,ph,extra='')=>`<div><label>${l}</label><input data-pd="${k}" type="text" inputmode="decimal" value="${esc(D[k])}" placeholder="${ph||''}" ${extra}></div>`;
+  return`<p class="hint">Paste your template (a gene, a plasmid region or a PCR target). The app picks primer pairs, scores them like Primer3 (Tm, GC, 3′ end, hairpins, dimers) and can add restriction sites.</p>
+  <label for="pd-tpl">Template sequence (5′→3′, top strand)</label><textarea id="pd-tpl" class="seq" data-pd="tpl" style="min-height:110px" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="Paste DNA, FASTA is fine">${esc(D.tpl)}</textarea><div class="hint" id="pd-len"></div>
+  <label for="pd-mode">What do you want?</label><select id="pd-mode" data-pd="mode"><option value="ends"${D.mode==='ends'?' selected':''}>Amplify exactly this region (cloning): primers sit at its ends</option><option value="flank"${D.mode==='flank'?' selected':''}>Amplify a product that covers this region (PCR, genotyping)</option></select>
+  <div class="grid2">${fld('from','Region from (nt)','whole template')}${fld('to','Region to (nt)','')}</div>
+  <div id="pd-flank" class="grid2">${fld('smin','Product size min (bp)','')}${fld('smax','Product size max (bp)','')}</div>
+  <details class="card" id="pd-clone"><summary>Cloning: restriction sites, Kozak, frame</summary>
+   <p class="hint" style="margin:0">Adds extra 5′ bases and the site to each primer. The number of extra bases per enzyme comes from NEB's table "Cleavage close to the end of DNA fragments".</p>
+   <div class="grid2"><div><label>Forward enzyme</label><select data-pd="fe">${enzOpts(D.fe)}</select></div><div><label>Reverse enzyme</label><select data-pd="re">${enzOpts(D.re)}</select></div>
+   ${fld('fb','Extra 5′ bases, forward','auto')}${fld('rb','Extra 5′ bases, reverse','auto')}</div>
+   <div class="hint" id="pd-enzinfo"></div>
+   <div id="pd-ends"><label class="chk"><input type="checkbox" data-pd="kozak"${D.kozak?' checked':''}> Add Kozak (GCCACC before the ATG) for mammalian expression</label>
+   <label class="chk"><input type="checkbox" data-pd="frame"${D.frame?' checked':''}> Check the reading frame against my vector</label>
+   <div id="pd-frame" hidden><p class="hint" style="margin:0">In SnapGene, look at the vector's ORF translation at each cloning site and say at which codon position the base marked below falls (1 = first base of a codon).</p>
+   <div class="grid2"><div><label>First base after the forward site: codon position</label><select data-pd="fpos">${[1,2,3].map(n=>`<option${String(n)===D.fpos?' selected':''}>${n}</option>`).join('')}</select></div><div><label>First base of the reverse site: codon position</label><select data-pd="rpos">${[1,2,3].map(n=>`<option${String(n)===D.rpos?' selected':''}>${n}</option>`).join('')}</select></div></div>
+   <label>Stop codon at the end of the region</label><select data-pd="stop"><option value="keep"${D.stop==='keep'?' selected':''}>Keep it</option><option value="remove"${D.stop==='remove'?' selected':''}>Remove it (C-terminal tag)</option></select></div></div>
+   <p class="hint" style="margin:8px 0 0">Always confirm the sites and frame in SnapGene or NEBcutter before ordering.</p></details>
+  <details class="card"><summary>Settings</summary><div class="grid2">${fld('tm','Target Tm (°C)','60')}${fld('dt','Max Tm difference (°C)','3')}</div><p class="hint" style="margin:6px 0 0">Primer length 18–27 nt. Salt and primer concentration are taken from the Check tab's conditions (${esc(JSON.stringify(LS.get('psalt',{na:50,mg:1.5,dntp:0.8,nM:250})).replace(/[{}"]/g,'').replace(/,/g,', '))}).</p></details>
+  <div class="row" style="margin:14px 0"><button class="tape" data-prdesign="1">Design primers</button></div>
+  <div id="pd-out">${prDesHtml}</div>
+  <p class="hint">Not checked: specificity. The app does not search a genome or transcriptome (no BLAST), so run your picks through Primer-BLAST or NCBI BLAST. Hairpin and dimer checks are simple heuristics: Primer3 itself rejected one of five test picks for hairpin stability that this check missed. Tm uses the same SantaLucia model as Primer3 (identical values in tests).</p>`;
+}
+function updatePd(){
+  const D=prDes,len=cleanP(D.tpl).seq.length;
+  if($('#pd-len'))$('#pd-len').textContent=len?len+' nt':'';
+  if($('#pd-flank'))$('#pd-flank').hidden=D.mode!=='flank';
+  if($('#pd-ends'))$('#pd-ends').hidden=D.mode!=='ends';
+  if($('#pd-frame'))$('#pd-frame').hidden=!D.frame;
+  const info=(n,x)=>{const e=ENZ[n];return e?`${n}: ${e.s}, ${e.fl} extra base${e.fl>1?'s':''}${e.u?' (not reaching 50% cleavage within 5 bp in NEB\'s test; NEB\'s general rule)':e.t2?' (Type IIS, NEB suggests 6 for Golden Gate)':e.hf?' (from NEB\'s HF-enzyme data)':''}`:''};
+  if($('#pd-enzinfo'))$('#pd-enzinfo').textContent=[info(D.fe),info(D.re)].filter(Boolean).join(' · ');
+}
+function runDesign(){
+  const D=prDes,out=$('#pd-out'),err=t=>{out.innerHTML=`<div class="card"><p style="margin:0">${esc(t)}</p></div>`;prDesHtml=out.innerHTML};
+  const t=cleanP(D.tpl);if(t.bad.length)return err('The template may only contain A, C, G and T. Found: '+t.bad.join(', ')+'.');
+  const tpl=t.seq,n=tpl.length;if(n<60)return err('The template is too short (at least 60 nt).');
+  let s0=0,e1=n;
+  if(D.from||D.to){const a=parseInt(D.from)||1,b=parseInt(D.to)||n;if(a<1||b>n||a>=b)return err('The region must lie inside the template (1 to '+n+') with "from" smaller than "to".');s0=a-1;e1=b}
+  const mode=D.mode;if(mode==='flank'&&!(D.from||D.to))return err('For a product that covers a region, enter the region (from and to).');
+  const notes0=[];
+  if(mode==='ends'&&D.stop==='remove'&&D.frame){const last=tpl.slice(e1-3,e1);if(/^(TAA|TAG|TGA)$/.test(last)){e1-=3;notes0.push({l:'info',t:'Stop codon '+last+' removed from the end of the region for a C-terminal tag.'})}else notes0.push({l:'warn',t:'The region does not end with a stop codon (it ends with '+last+'), so nothing was removed.'})}
+  const tm=parseNum(D.tm)||60,dt=parseNum(D.dt)||3,smin=parseInt(D.smin)||100,smax=parseInt(D.smax)||1000;
+  const salt=LS.get('psalt',{na:50,mg:1.5,dntp:0.8,nM:250});
+  if(mode==='flank'&&(e1-s0)>=smax)return err('The region is longer than the maximum product size.');
+  const o={mode,s:s0,e:e1,minLen:18,maxLen:27,tmOpt:tm,gcMin:40,gcMax:60,maxDT:dt,sizeMin:smin,sizeMax:smax,salt,maxPairs:5};
+  const res=designPrimers(tpl,o);
+  if(!res.pairs.length)return err(mode==='flank'?'No primer pair found. Try a wider product size range, a different region or a lower target Tm.':'No usable primers at the ends of this region.');
+  const cl={mode,fe:D.fe,re:D.re,fb:D.fb===''?null:parseInt(D.fb),rb:D.rb===''?null:parseInt(D.rb),kozak:D.kozak,frame:D.frame,fpos:parseInt(D.fpos),rpos:parseInt(D.rpos)};
+  const lvlNote=res.level===1?'No pair met all strict criteria, so limits were relaxed (Tm ±6 °C, GC 30–70%). Look at the checks below.':res.level===2?'No pair met the normal criteria. These are the best available, check them carefully.':'';
+  const ci=(tmv)=>fmtN(Math.round(tmv*10)/10);
+  let h=(lvlNote?`<div class="card"><p style="margin:0">${esc(lvlNote)}</p></div>`:'');
+  res.pairs.forEach((p,k)=>{
+    const insert=mode==='ends'?tpl.slice(s0,e1):tpl.slice(p.f.i,p.r.j);
+    const b=buildOligos(insert,p,cl);
+    const checks=[...(k===0?notes0:[]),...primerChecks(p.f.seq,salt).filter(x=>x.l!=='ok').map(x=>({l:x.l,t:'Forward: '+x.t})),...primerChecks(p.r.seq,salt).filter(x=>x.l!=='ok').map(x=>({l:x.l,t:'Reverse: '+x.t})),
+      ...(p.x.len3>=4||p.x.len>=6?[{l:'warn',t:'Possible primer-dimer: '+(p.x.len3>=4?p.x.len3+' complementary bases at a 3′ end.':p.x.len+' complementary bases.')}]:[]),...b.notes];
+    const fT=tmNN(b.f.full,salt),rT=tmNN(b.r.full,salt),lo=Math.min(p.f.tm,p.r.tm),lo2=Math.min(fT,rT);
+    const hasTail=b.f.parts.length>1||b.r.parts.length>1;
+    const oh=P=>`<div class="oligo">5′-${P.map(x=>`<span class="o-${x.k==='b'?'b':x.k}">${esc(x.s)}</span>`).join('')}-3′</div>`;
+    h+=`<div class="card"><h3>Option ${k+1} · product ${p.size+(hasTail?(b.f.full.length-p.f.len)+(b.r.full.length-p.r.len):0)} bp${hasTail?' with tails':''}</h3>
+    <table class="mix"><thead><tr><th></th><th class="num">Binds</th><th class="num">Tm</th><th class="num">GC</th></tr></thead><tbody>
+    <tr><td>Forward ${p.f.len} nt</td><td class="num">${p.f.i+1}–${p.f.i+p.f.len}</td><td class="num tot">${ci(p.f.tm)} °C</td><td class="num">${fmtN(Math.round(p.f.gc))} %</td></tr>
+    <tr><td>Reverse ${p.r.len} nt</td><td class="num">${p.r.j-p.r.len+1}–${p.r.j}</td><td class="num tot">${ci(p.r.tm)} °C</td><td class="num">${fmtN(Math.round(p.r.gc))} %</td></tr></tbody></table>
+    <div class="hint" style="margin-top:8px">Forward oligo (${b.f.full.length} nt)</div>${oh(b.f.parts)}<div class="hint">Reverse oligo (${b.r.full.length} nt)</div>${oh(b.r.parts)}
+    ${hasTail?`<div class="legend">Grey: extra bases for cutting. Underlined: restriction site. Blue: frame spacer. Yellow: Kozak. Plain: binds the template.</div>`:''}
+    <p style="margin:10px 0 0"><b>Annealing:</b> the first 2 cycles only the template-binding part anneals (lower Tm ${ci(lo)} °C), so start near <b>${ci(lo-3)} °C</b>.${hasTail?` From cycle 3 the full oligos bind the product (lower Tm about ${ci(lo2)} °C), so you can raise the annealing temperature later (about ${ci(lo2-3)} °C), or keep it low for all cycles.`:''} Δ Tm ${ci(p.dT)} °C.</p>
+    ${checks.length?checkList(checks):'<p class="hint">No issues found by the checks.</p>'}
+    <div class="row" style="margin-top:10px"><button data-copytxt="Forward: ${esc(b.f.full)}&#10;Reverse: ${esc(b.r.full)}">Copy oligos</button></div></div>`;
+  });
+  out.innerHTML=h;prDesHtml=h;
+}
+function vPrimerTab(){
+  return`<div class="pills"><button data-prmode="check"${prMode==='check'?' class="on"':''}>Check primer</button><button data-prmode="design"${prMode==='design'?' class="on"':''}>Design primers</button></div>`+(prMode==='design'?`<h2>Design primers</h2>`+vDesign():vPrimers());
+}
+labReg('primers','Primers',vPrimerTab,()=>prMode==='check'?runPrimers():updatePd(),true);
+
+/* freezer map */
+let fzOpen=null,fzQ='',fzHl='';
+const slotId=(r,c)=>String.fromCharCode(65+r)+(c+1);
+const todayStr=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')};
+const boxes=()=>[...S.boxes.values()].sort((a,b)=>(a.loc||'').localeCompare(b.loc||'')||(a.name||'').localeCompare(b.name||'',undefined,{numeric:true}));
+const slotCount=b=>Object.keys(b.slots||{}).length;
+function fzSearch(q){
+  q=q.trim().toLowerCase();if(!q)return[];const out=[];
+  for(const b of boxes())for(const[k,v]of Object.entries(b.slots||{})){
+    if([v.n,v.c,v.o,b.name,b.loc].join(' ').toLowerCase().includes(q))out.push({b,k,v});
+  }
+  return out.slice(0,60);
+}
+const fzResHtml=q=>{const r=fzSearch(q);return q.trim()?(r.length?`<div class="list">${r.map(({b,k,v})=>`<button class="item" data-boxgo="${esc(b.id)}" data-hl="${k}"><div><div class="t">${esc(v.n)}</div><div class="m">${esc(b.name)} · slot <b>${k}</b>${b.loc?' · '+esc(b.loc):''}${v.c?' · '+esc(v.c):''}${v.o?' · '+esc(v.o):''}</div></div></button>`).join('')}</div>`:`<div class="empty">Nothing found.</div>`):''};
+function vFreezer(){
+  const b=fzOpen&&S.boxes.get(fzOpen);if(!b){fzOpen=null}else return vBox(b);
+  const all=boxes();let last=null;
+  return`<div class="row"><h2 style="margin-right:auto">Freezer map</h2><button class="pri" data-fznew="1">New box</button></div>
+  <label for="fz-q" class="hint" style="font-weight:500">Find a tube: name, contents, owner or box</label><input id="fz-q" type="search" value="${esc(fzQ)}" placeholder="e.g. pUC19, primer, Ayşe">
+  <div id="fz-res">${fzResHtml(fzQ)}</div>
+  ${all.length?all.map(x=>{const h=(x.loc||'No location')!==last?`<div class="sec">${esc(last=x.loc||'No location')}</div>`:'';return h+`<button class="item" style="margin-top:8px" data-box="${esc(x.id)}"><div><div class="t">${esc(x.name)}</div><div class="m">${slotCount(x)} of ${x.rows*x.cols} slots used</div></div></button>`}).join(''):`<div class="empty">No boxes yet. Press New box, pick a size like 9×9 or 10×10, then tap slots to say what is in them.</div>`}
+  ${syncNote()}`;
+}
+function vBox(b){
+  const filled=Object.entries(b.slots||{}).sort((x,y)=>{const f=k=>[k.charCodeAt(0),+k.slice(1)];const a=f(x[0]),c=f(y[0]);return a[0]-c[0]||a[1]-c[1]});
+  let g=`<div class="hd"></div>`+Array.from({length:b.cols},(_,c)=>`<div class="hd">${c+1}</div>`).join('');
+  for(let r=0;r<b.rows;r++){g+=`<div class="hd">${String.fromCharCode(65+r)}</div>`;for(let c=0;c<b.cols;c++){const k=slotId(r,c),v=b.slots?.[k];g+=`<button class="cell${v?' fill':''}${fzHl===k?' hl':''}" data-slot="${k}" aria-label="${k}${v?' '+esc(v.n):' empty'}">${v?esc((v.n||'').slice(0,3)):''}</button>`}}
+  return`<button class="ghost" data-fzback="1">← All boxes</button>
+  <div class="row" style="margin:8px 0 4px"><h2 style="margin-right:auto">${esc(b.name)}</h2>${b.loc?`<span class="tag">${esc(b.loc)}</span>`:''}</div>
+  <p class="hint" style="margin:0">Tap a slot to add or edit a tube. ${slotCount(b)} of ${b.rows*b.cols} used.</p>
+  <div class="gbox" style="grid-template-columns:22px repeat(${b.cols},minmax(0,1fr))">${g}</div>
+  <div class="row"><button data-fzedit="${esc(b.id)}">Edit box</button><button class="ghost" data-fzdel="${esc(b.id)}" style="color:var(--red)">Delete box</button></div>
+  ${filled.length?`<div class="sec">Contents</div><div class="list">${filled.map(([k,v])=>`<button class="item" data-slot="${k}"><div><div class="t">${k} · ${esc(v.n)}</div><div class="m">${[v.c,v.o,v.d].filter(Boolean).map(esc).join(' · ')}</div></div></button>`).join('')}</div>`:''}`;
+}
+function boxDialog(b){
+  const L=[...new Set(boxes().map(x=>x.loc).filter(Boolean))];
+  dialog(`<h3>${b?'Edit box':'New box'}</h3><form><label for="bx-n">Box name</label><input id="bx-n" required value="${esc(b?.name)}" placeholder="e.g. Plasmids Box 3">
+  <label for="bx-l">Where is it?</label><input id="bx-l" list="bx-ll" value="${esc(b?.loc)}" placeholder="e.g. −80 °C freezer, rack 2, shelf 1"><datalist id="bx-ll">${L.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  <label for="bx-p">Size</label><select id="bx-p"><option value="">Custom</option><option value="9x9">9 × 9 (81)</option><option value="10x10">10 × 10 (100)</option><option value="8x12">8 × 12 (96)</option><option value="5x5">5 × 5 (25)</option><option value="4x6">4 × 6 (24)</option></select>
+  <div class="grid2"><div><label for="bx-r">Rows (letters)</label><input id="bx-r" type="number" min="1" max="26" inputmode="numeric" value="${b?.rows||9}"></div><div><label for="bx-c">Columns (numbers)</label><input id="bx-c" type="number" min="1" max="20" inputmode="numeric" value="${b?.cols||9}"></div></div>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const rows=Math.min(26,Math.max(1,parseInt(f.querySelector('#bx-r').value)||9)),cols=Math.min(20,Math.max(1,parseInt(f.querySelector('#bx-c').value)||9));
+    const o=b?JSON.parse(JSON.stringify(b)):{id:uid(),slots:{}};
+    const out=Object.keys(o.slots||{}).filter(k=>k.charCodeAt(0)-65>=rows||+k.slice(1)>cols);
+    if(out.length){toast('Smaller size would remove '+out.length+' tube'+(out.length>1?'s':'')+'. Empty those slots first.');return}
+    Object.assign(o,{name:f.querySelector('#bx-n').value.trim(),loc:f.querySelector('#bx-l').value.trim(),rows,cols,updated:Date.now()});
+    if(!b){fzOpen=o.id}
+    save('boxes',o);
+  });
+}
+function slotDialog(b,k){
+  const v=b.slots?.[k];
+  dialog(`<h3>${esc(b.name)} · slot ${k}</h3><form><label for="sl-n">Tube name</label><input id="sl-n" required value="${esc(v?.n)}" placeholder="e.g. pUC19 clone 3">
+  <label for="sl-c">Contents</label><input id="sl-c" value="${esc(v?.c)}" placeholder="e.g. miniprep, 120 ng/µL, in TE">
+  <label for="sl-o">Owner</label><input id="sl-o" value="${esc(v?.o??LS.get('owner',''))}" placeholder="who put it there">
+  <label for="sl-d">Date</label><input id="sl-d" type="date" value="${esc(v?.d||todayStr())}">
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button>${v?`<button type="button" class="danger" data-clearslot="${k}">Empty slot</button>`:''}<button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const g=i=>f.querySelector(i).value.trim();LS.set('owner',g('#sl-o'));
+    const o=JSON.parse(JSON.stringify(b));o.slots=o.slots||{};o.slots[k]={n:g('#sl-n'),c:g('#sl-c'),o:g('#sl-o'),d:g('#sl-d')};o.updated=Date.now();fzHl=k;save('boxes',o);
+  });
+}
+labReg('freezer','Freezer',vFreezer,null,false);
+
+/* reagent stock */
+let stFilter='all',stQ='';
+const stItems=()=>[...S.stock.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{numeric:true}));
+function safeUrl(u){u=String(u||'').trim();if(!u)return'';if(/^http:\/\//i.test(u))u='https://'+u.slice(7);else if(!/^https:\/\//i.test(u)){if(/^[a-z][a-z0-9+.-]*:/i.test(u))return'';u='https://'+u}try{const x=new URL(u);return x.protocol==='https:'?x.href:''}catch{return''}}
+function expDays(it){if(!it.exp)return null;return Math.round((new Date(it.exp+'T00:00:00')-new Date(todayStr()+'T00:00:00'))/864e5)}
+function stStatus(it){
+  const o=[],q=parseFloat(it.qty)||0;
+  if(it.min!==undefined&&it.min!==''&&q<=parseFloat(it.min))o.push('low');
+  const d=expDays(it);if(d!==null){if(d<0)o.push('expired');else if(d<=30)o.push('soon')}
+  return o;
+}
+const needsOrder=it=>(stStatus(it).includes('low')||it.need)&&!it.ordered;
+const stMatch=(it,q)=>!q||[it.name,it.brand,it.cat,it.loc,it.lot,it.notes].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+function supplierLine(it){
+  const u=safeUrl(it.web);
+  return[u?`<a class="ext" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(it.web)}</a>`:(it.web?esc(it.web):''),it.contact?esc(it.contact):''].filter(Boolean).join(' · ');
+}
+function stCard(it){
+  const st=stStatus(it),d=expDays(it);
+  const tags=[st.includes('low')?'<span class="tag bad">Low</span>':'',st.includes('expired')?'<span class="tag bad">Expired</span>':st.includes('soon')?`<span class="tag mid">Expires in ${d} d</span>`:'',it.ordered?'<span class="tag ok">Ordered</span>':''].join(' ');
+  return`<div class="card stk"><div class="top"><div><div class="nm">${esc(it.name)}</div><div class="hint">${[it.brand,it.cat&&'Cat. '+it.cat,it.loc].filter(Boolean).map(esc).join(' · ')}</div>${tags?`<div style="margin-top:6px">${tags}</div>`:''}</div></div>
+  <div class="q"><button class="sq" data-stqty="${esc(it.id)}:-1" aria-label="One less">−</button><b>${esc(it.qty??0)}</b><button class="sq" data-stqty="${esc(it.id)}:1" aria-label="One more">+</button><span class="hint">${esc(it.unit||'')}</span><button class="ghost" style="margin-left:auto" data-stopen="${esc(it.id)}">Details</button></div></div>`;
+}
+function stListHtml(){
+  const f=stFilter,all=stItems().filter(it=>stMatch(it,stQ));
+  const list=f==='low'?all.filter(it=>stStatus(it).includes('low')):f==='exp'?all.filter(it=>{const s=stStatus(it);return s.includes('expired')||s.includes('soon')}):f==='order'?all.filter(it=>needsOrder(it)):all;
+  if(f==='order'){
+    const ord=list,by={};for(const it of ord)(by[it.brand||'No brand']=by[it.brand||'No brand']||[]).push(it);
+    const onway=all.filter(it=>it.ordered);
+    return(ord.length?Object.entries(by).map(([b,xs])=>`<div class="card"><h3>${esc(b)}</h3><div class="hint" style="margin-bottom:6px">${supplierLine(xs.find(x=>x.web||x.contact)||{})||'No website or contact saved yet'}</div>${xs.map(it=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(it.name)}</b><div class="hint">${[it.cat&&'Cat. '+it.cat,'order '+(it.rq||1)+' '+(it.unit||''),'in stock '+(it.qty??0)].filter(Boolean).map(esc).join(' · ')}</div><div class="row" style="margin-top:6px"><button data-stord="${esc(it.id)}">Mark ordered</button></div></div>`).join('')}</div>`).join('')+`<div class="row"><button data-stcopy="1">Copy order list</button></div>`:`<div class="empty">Nothing to order. Items below their minimum amount show up here.</div>`)
+     +(onway.length?`<div class="sec">On the way</div>`+onway.map(it=>`<div class="card stk"><div class="nm">${esc(it.name)}</div><div class="hint">${[it.brand,it.cat&&'Cat. '+it.cat].filter(Boolean).map(esc).join(' · ')}</div><div class="row" style="margin-top:8px"><button class="tape" data-strec="${esc(it.id)}">Arrived</button></div></div>`).join(''):'');
+  }
+  return list.length?list.map(stCard).join(''):`<div class="empty">${stQ||f!=='all'?'No items match.':'No items yet. Press New item and add what you keep in stock.'}</div>`;
+}
+function vStock(){
+  const all=stItems(),nl=all.filter(it=>stStatus(it).includes('low')).length,ne=all.filter(it=>{const s=stStatus(it);return s.includes('expired')||s.includes('soon')}).length,no=all.filter(needsOrder).length;
+  const pill=(k,l)=>`<button data-stf="${k}"${stFilter===k?' class="on"':''}>${l}</button>`;
+  return`<div class="row"><h2 style="margin-right:auto">Reagent stock</h2><button class="pri" data-stnew="1">New item</button></div>
+  <div class="pills" style="margin-top:12px">${pill('all','All ('+all.length+')')}${pill('low','Low ('+nl+')')}${pill('exp','Expiring ('+ne+')')}${pill('order','To order ('+no+')')}</div>
+  <input id="st-q" type="search" value="${esc(stQ)}" placeholder="Search name, brand, catalog no., place" aria-label="Search stock">
+  <div id="st-list">${stListHtml()}</div>${syncNote()}`;
+}
+function stDialog(it){
+  const brands=[...new Set(stItems().map(x=>x.brand).filter(Boolean))],v=it||{};
+  const f=(id,l,val,ph,ex='')=>`<label for="${id}">${l}</label><input id="${id}" value="${esc(val)}" placeholder="${esc(ph||'')}" ${ex}>`;
+  dialog(`<h3>${it?'Edit item':'New item'}</h3><form>${f('si-n','Product name',v.name,'e.g. Q5 High-Fidelity DNA Polymerase','required')}
+  ${f('si-b','Brand / supplier',v.brand,'e.g. NEB, Thermo Fisher, Sigma-Aldrich','list="si-bl"')}<datalist id="si-bl">${brands.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>
+  ${f('si-c','Catalog number',v.cat,'e.g. M0491S')}
+  ${f('si-w','Supplier website',v.web,'e.g. www.neb.com','inputmode="url" autocapitalize="none"')}
+  ${f('si-t','Supplier contact',v.contact,'email, phone, or local sales rep')}
+  <div class="grid2"><div>${f('si-q','Amount in stock',v.qty??'','1','inputmode="decimal"')}</div><div>${f('si-u','Unit',v.unit,'tubes, mL, kits')}</div><div>${f('si-m','Warn when at or below',v.min??'','e.g. 1','inputmode="decimal"')}</div><div>${f('si-r','Usual order amount',v.rq??'','1','inputmode="decimal"')}</div></div>
+  <label for="si-e">Expiry date</label><input id="si-e" type="date" value="${esc(v.exp)}">
+  ${f('si-l','Stored where',v.loc,'e.g. −20 °C, door shelf')}${f('si-o','Lot number',v.lot,'')}
+  <label for="si-x">Notes</label><textarea id="si-x" style="min-height:60px">${esc(v.notes)}</textarea>
+  <label class="chk"><input type="checkbox" id="si-nd"${v.need?' checked':''}> Put on the order list</label>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,fm=>{
+    const g=i=>fm.querySelector(i).value.trim(),num=i=>{const x=parseNum(fm.querySelector(i).value);return isFinite(x)?x:''};
+    const o=it?JSON.parse(JSON.stringify(it)):{id:uid()};
+    Object.assign(o,{name:g('#si-n'),brand:g('#si-b'),cat:g('#si-c'),web:g('#si-w'),contact:g('#si-t'),qty:num('#si-q')===''?0:num('#si-q'),unit:g('#si-u'),min:num('#si-m'),rq:num('#si-r'),exp:g('#si-e'),loc:g('#si-l'),lot:g('#si-o'),notes:g('#si-x'),need:fm.querySelector('#si-nd').checked,updated:Date.now()});
+    save('stock',o);
+  });
+}
+function stDetail(it){
+  const rows=[['Brand',it.brand],['Catalog number',it.cat],['Website',supplierLine({web:it.web})],['Contact',it.contact],['Amount',(it.qty??0)+' '+(it.unit||'')],['Warn at or below',it.min],['Usual order',it.rq],['Expiry',it.exp?it.exp+(expDays(it)<0?' (expired)':''):''],['Stored',it.loc],['Lot',it.lot],['Notes',it.notes]].filter(r=>r[1]!==''&&r[1]!==undefined&&r[1]!==null);
+  dialog(`<h3>${esc(it.name)}</h3><table class="mix"><tbody>${rows.map(([k,v])=>`<tr><td>${k}</td><td>${k==='Website'?v:esc(v)}</td></tr>`).join('')}</tbody></table>
+  <div class="row" style="margin-top:14px"><button data-stedit="${esc(it.id)}">Edit</button>${it.ordered?`<button data-strec="${esc(it.id)}">Arrived</button>`:`<button data-stord="${esc(it.id)}">Mark ordered</button>`}<button class="ghost" data-stdel="${esc(it.id)}" style="color:var(--red)">Delete</button><button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+}
+function orderText(){
+  const by={};for(const it of stItems().filter(needsOrder))(by[it.brand||'No brand']=by[it.brand||'No brand']||[]).push(it);
+  return Object.entries(by).map(([b,xs])=>{const sp=xs.find(x=>x.web||x.contact)||{};return b+(sp.web||sp.contact?' ('+[sp.web,sp.contact].filter(Boolean).join(', ')+')':'')+'\n'+xs.map(it=>'- '+it.name+(it.cat?' (Cat. '+it.cat+')':'')+': '+(it.rq||1)+' '+(it.unit||'')).join('\n')}).join('\n\n');
+}
+labReg('stock','Stock',vStock,null,false);
+
+/* multi-day planner */
+let plOpen=null;
+const plans=()=>[...S.plans.values()].sort((a,b)=>(b.start||'').localeCompare(a.start||''));
+function addDays(ds,n){const[y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d+n)}
+const ymd=dt=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+const dayLabel=(ds,n)=>addDays(ds,n).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+const PRESETS={cloning:[[0,'PCR of the insert','pcr'],[0,'Agarose gel to check the product','gel'],[0,'Clean up or gel-extract the PCR product',''],[1,'Digest insert and vector',''],[1,'Ligation (room temp 1 h or 16 °C overnight)',''],[1,'Transformation, plate overnight at 37 °C',''],[2,'Count colonies, colony PCR or pick colonies into overnight cultures',''],[3,'Miniprep','miniprep'],[3,'Diagnostic digest and gel','gel'],[4,'Send to sequencing, make glycerol stock','']]};
+const taskDue=(pl,it)=>ymd(addDays(pl.start,it.day||0));
+function vPlans(){
+  if(plOpen&&S.plans.get(plOpen))return vPlan(S.plans.get(plOpen));plOpen=null;
+  const all=plans(),t=todayStr(),today=[];
+  for(const pl of all)for(const it of pl.items||[])if(!it.done&&taskDue(pl,it)<=t&&taskDue(pl,it)>=ymd(addDays(t,-7)))today.push({pl,it});
+  return`<div class="row"><h2 style="margin-right:auto">Experiment planner</h2><button class="pri" data-plnew="1">New plan</button></div>
+  <p class="hint">Chain protocols and tasks across days, for example PCR, gel, ligation and transformation of a cloning week.</p>
+  ${today.length?`<div class="sec">Due today or overdue</div>`+today.map(({pl,it})=>`<button class="item" style="margin-top:8px" data-plopen="${esc(pl.id)}"><div><div class="t">${esc(it.title)}</div><div class="m">${esc(pl.name)} · ${esc(dayLabel(pl.start,it.day||0))}${taskDue(pl,it)<t?' · overdue':''}</div></div></button>`).join(''):''}
+  ${all.length?`<div class="sec">Plans</div><div class="list" style="margin-top:6px">${all.map(pl=>{const n=(pl.items||[]).length,dn=(pl.items||[]).filter(x=>x.done).length,last=Math.max(0,...(pl.items||[]).map(x=>x.day||0));return`<button class="item" data-plopen="${esc(pl.id)}"><div><div class="t">${esc(pl.name)}</div><div class="m">${esc(dayLabel(pl.start,0))} to ${esc(dayLabel(pl.start,last))} · ${dn} of ${n} steps done</div></div></button>`}).join('')}</div>`:`<div class="empty">No plans yet. Press New plan and start from the cloning template or an empty plan.</div>`}
+  ${syncNote()}`;
+}
+function vPlan(pl){
+  const items=[...(pl.items||[])].sort((a,b)=>(a.day||0)-(b.day||0)||(a.ord||0)-(b.ord||0)),days=[...new Set(items.map(x=>x.day||0))],t=todayStr();
+  const dn=items.filter(x=>x.done).length;
+  return`<button class="ghost" data-plback="1">← All plans</button>
+  <div class="row" style="margin:8px 0 4px"><h2 style="margin-right:auto">${esc(pl.name)}</h2><span class="tag grp">${dn} of ${items.length} done</span></div>
+  <div class="row" style="margin:10px 0"><button class="tape" data-pladd="${esc(pl.id)}">Add step</button><button data-pledit="${esc(pl.id)}">Edit plan</button><button class="ghost" data-pldel="${esc(pl.id)}" style="color:var(--red)">Delete</button></div>
+  ${days.map(dd=>{const due=taskDue(pl,{day:dd});return`<div class="sec" style="font-size:14px;color:${due===t?'var(--ink)':'var(--mute)'}">Day ${dd+1} · ${esc(dayLabel(pl.start,dd))}${due===t?' · today':due<t&&items.some(x=>(x.day||0)===dd&&!x.done)?' · overdue':''}</div>`+items.filter(x=>(x.day||0)===dd).map(it=>{
+    const run=it.runId&&S.runs.get(it.runId),p=it.pid&&S.protocols.get(it.pid);
+    return`<div class="card stk"><div class="top"><button class="n" style="width:44px;height:44px;border-radius:50%;padding:0;flex:none;${it.done?'background:var(--ok);border-color:var(--ok);color:var(--bg)':''}" data-plck="${esc(pl.id)}:${esc(it.id)}" aria-label="Mark done">${it.done?'✓':''}</button><div><div class="nm"${it.done?' style="text-decoration:line-through;color:var(--mute)"':''}>${esc(it.title)}</div>${it.note?`<div class="hint">${esc(it.note)}</div>`:''}${p?`<div class="hint">Protocol: ${esc(p.name)}</div>`:''}${run?`<span class="tag ${run.status==='running'?'mid':'ok'}">${run.status==='running'?'Run in progress':'Run finished'}</span>`:''}</div></div>
+    <div class="row" style="margin-top:8px">${p&&!run?`<button class="tape" data-plrun="${esc(pl.id)}:${esc(it.id)}">Start run</button>`:''}${run&&run.status==='running'?`<button data-goto="${esc(run.id)}">Open run</button>`:''}<button class="ghost" data-pliedit="${esc(pl.id)}:${esc(it.id)}">Edit</button></div></div>`}).join('')}).join('')}`;
+}
+function planDialog(pl){
+  dialog(`<h3>${pl?'Edit plan':'New plan'}</h3><form><label for="pn-n">Name</label><input id="pn-n" required value="${esc(pl?.name)}" placeholder="e.g. Clone GFP into pcDNA3">
+  <label for="pn-s">Day 1 is</label><input id="pn-s" type="date" value="${esc(pl?.start||todayStr())}">
+  ${pl?'':`<label for="pn-t">Start from</label><select id="pn-t"><option value="">Empty plan</option><option value="cloning">Classic cloning week (PCR to sequencing)</option></select>`}
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const o=pl?JSON.parse(JSON.stringify(pl)):{id:uid(),items:[]};
+    o.name=f.querySelector('#pn-n').value.trim();o.start=f.querySelector('#pn-s').value||todayStr();o.updated=Date.now();
+    const tp=f.querySelector('#pn-t')?.value;
+    if(tp){const ps=protos();o.items=PRESETS[tp].map(([day,title,kw],i)=>({id:uid()+i,day,ord:i,title,note:'',pid:kw?(ps.find(p=>p.name.toLowerCase().includes(kw))||{}).id||'':'',done:false}))}
+    if(!pl)plOpen=o.id;
+    save('plans',o);
+  });
+}
+function stepDialog(pl,it){
+  const ps=protos(),v=it||{day:0,title:'',note:'',pid:''};
+  dialog(`<h3>${it?'Edit step':'Add step'}</h3><form><label for="ps-p">Protocol (optional)</label><select id="ps-p"><option value="">No protocol, just a task</option>${ps.map(p=>`<option value="${esc(p.id)}"${p.id===v.pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <label for="ps-t">Title</label><input id="ps-t" required value="${esc(v.title)}" placeholder="e.g. Ligation, overnight at 16 °C">
+  <label for="ps-d">Day number</label><input id="ps-d" type="number" min="1" max="60" inputmode="numeric" value="${(v.day||0)+1}">
+  <label for="ps-n">Note (optional)</label><input id="ps-n" value="${esc(v.note)}" placeholder="e.g. 37 °C overnight">
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button>${it?`<button type="button" class="danger" data-plidel="${esc(pl.id)}:${esc(it.id)}">Delete step</button>`:''}<button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const o=JSON.parse(JSON.stringify(pl));o.items=o.items||[];
+    const pid=f.querySelector('#ps-p').value,pn=S.protocols.get(pid)?.name,ti=f.querySelector('#ps-t').value.trim()||pn||'Step';
+    const row={id:it?.id||uid(),day:Math.max(0,(parseInt(f.querySelector('#ps-d').value)||1)-1),title:ti,note:f.querySelector('#ps-n').value.trim(),pid,done:!!it?.done,runId:it?.runId||'',ord:it?.ord??o.items.length};
+    if(it){const i=o.items.findIndex(x=>x.id===it.id);o.items[i]=row}else o.items.push(row);
+    o.updated=Date.now();save('plans',o);
+  });
+}
+labReg('planner','Planner',vPlans,null,false);
+
+/* weekly summary */
+let smPeriod='week',smFrom='',smTo='',smText='',smBusy=false,smCtl=null;
+function smRange(){
+  const t=new Date();let a,b;
+  if(smPeriod==='7d'){b=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1);a=new Date(b.getFullYear(),b.getMonth(),b.getDate()-7)}
+  else if(smPeriod==='week'){const dow=(t.getDay()+6)%7;a=new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow);b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+7)}
+  else{a=smFrom?new Date(smFrom+'T00:00:00'):new Date(0);b=smTo?new Date(new Date(smTo+'T00:00:00').getTime()+864e5):new Date(8.64e15)}
+  return[a.getTime(),b.getTime()];
+}
+const smRuns=()=>{const[a,b]=smRange();return runs().filter(r=>r.status!=='running'&&(r.started||0)>=a&&(r.started||0)<b).sort((x,y)=>(x.started||0)-(y.started||0))};
+function smRunsHtml(){
+  const rs=smRuns(),c={worked:0,partly:0,failed:0};rs.forEach(r=>{if(c[r.outcome]!==undefined)c[r.outcome]++});
+  return rs.length?`<p class="hint" style="margin:0 0 6px">${rs.length} run${rs.length>1?'s':''}: ${c.worked} worked, ${c.partly} partly, ${c.failed} failed</p><div class="list" style="margin-top:6px">${rs.map(r=>`<div class="item" style="cursor:default"><div><div class="t">${esc(r.title||r.pname)}</div><div class="m">${esc(when(r.started))}${r.title?' · '+esc(r.pname):''}</div></div>${r.outcome?`<span class="tag ${{worked:'ok',partly:'mid',failed:'bad'}[r.outcome]}">${{worked:'Worked',partly:'Partly',failed:'Failed'}[r.outcome]}</span>`:''}</div>`).join('')}</div>`:`<div class="empty">No finished runs in this period.</div>`;
+}
+function vSummary(){
+  const lang=LS.get('lang','en');
+  return`<h2>Weekly summary</h2><p class="hint">Collects your finished runs and drafts a short report for your supervisor. You edit it before sending.</p>
+  <label for="sm-p">Period</label><select id="sm-p"><option value="week"${smPeriod==='week'?' selected':''}>This week (Monday to Sunday)</option><option value="7d"${smPeriod==='7d'?' selected':''}>Last 7 days</option><option value="custom"${smPeriod==='custom'?' selected':''}>Choose dates</option></select>
+  <div class="grid2" id="sm-dates"${smPeriod==='custom'?'':' hidden'}><div><label for="sm-f">From</label><input id="sm-f" type="date" value="${esc(smFrom)}"></div><div><label for="sm-t">To</label><input id="sm-t" type="date" value="${esc(smTo)}"></div></div>
+  <div id="sm-runs" style="margin-top:12px">${smRunsHtml()}</div>
+  <div class="row" style="margin:14px 0"><select id="sm-l" style="width:auto" aria-label="Report language"><option value="en"${lang==='en'?' selected':''}>English</option><option value="tr"${lang==='tr'?' selected':''}>Türkçe</option><option value="de"${lang==='de'?' selected':''}>Deutsch</option></select><button class="tape" data-smgen="1">Draft report</button><button class="ghost" data-smstop="1">Stop</button></div>
+  <label for="sm-out">Draft (you can edit it)</label><textarea id="sm-out" style="min-height:260px" placeholder="The draft appears here.">${esc(smText)}</textarea>
+  <div class="row" style="margin-top:10px"><button data-smcopy="1">Copy text</button></div>
+  <p class="hint">AI-generated draft from your own entries. It can miss or misread things: read it fully and fill in every [to fill in] before sending. Your run notes are sent to Claude when you press Draft report.</p>`;
+}
+async function smGen(){
+  if(smBusy)return;const sm=await smp();if(!sm){toast('The AI assistant only works inside Claude, not on this website');return}
+  const rs=smRuns();if(!rs.length){toast('No finished runs in this period');return}
+  const lang=$('#sm-l').value;LS.set('lang',lang);
+  const t=todayStr(),end=ymd(addDays(t,7)),up=[];
+  for(const pl of plans())for(const it of pl.items||[]){const d=taskDue(pl,it);if(!it.done&&d>=t&&d<=end)up.push(`${d}: ${it.title} (${pl.name})`)}
+  const clip=(x,n)=>String(x||'').slice(0,n);
+  const data=rs.map((r,i)=>{const m=runModel(r);return[`Run ${i+1}: ${r.title||r.pname}`,`Date: ${when(r.started)}`,`Protocol: ${r.pname}${r.pver?' v'+r.pver:''}`,`Outcome (student's own rating): ${m.oc||'not recorded'}`,r.samples?'Samples: '+clip(r.samples,200):'',r.dev?'Deviations: '+clip(r.dev,500):'',r.notes?'Notes: '+clip(r.notes,700):'',(r.photos||[]).length?`Photos stored: ${r.photos.length}`:''].filter(Boolean).join('\n')}).join('\n\n');
+  const prompt=`You help a molecular biology student in Göttingen write a short weekly progress report for their supervisor.
+Rules:
+- Use only the data below. Do not invent results, numbers, band sizes or conclusions. Where something important is missing, write [to fill in].
+- Do not turn uncertain notes into firm conclusions. Explanations for problems must be labelled as hypotheses.
+- Structure: 1. Summary (2-3 sentences). 2. Experiments (one bullet each: what, outcome, key details). 3. Problems and possible causes (only if the data support it). 4. Plan for next week (from the planned tasks if any, otherwise [to fill in]).
+- First person, polite, concise (under about 300 words). Plain text only, no markdown symbols; bullets start with "- ".
+- Language: ${lang==='tr'?'Turkish':lang==='de'?'German':'English'}.
+
+PERIOD: ${new Date(smRange()[0]).toLocaleDateString()} to ${new Date(smRange()[1]-1).toLocaleDateString()}
+
+FINISHED RUNS:
+${data}
+
+PLANNED TASKS IN THE NEXT 7 DAYS:
+${up.length?up.join('\n'):'none planned in the app'}`;
+  smCtl=new AbortController();smBusy=true;const out=$('#sm-out');out.value='Thinking…';
+  try{
+    const res=await sm(prompt,{cache:false,signal:smCtl.signal,onText:({text})=>{if($('#sm-out'))$('#sm-out').value=text}});
+    smText=res.text+(res.truncated?'\n\n[Cut short. Press Draft report again or finish by hand.]':'');if($('#sm-out'))$('#sm-out').value=smText;
+  }catch(e){smText=(e?.text?e.text+'\n\n':'')+(e?.code==='cancelled'?'[Stopped]':aiErr(e?.code));if($('#sm-out'))$('#sm-out').value=smText}
+  finally{smBusy=false;smCtl=null}
+}
+labReg('summary','Summary',vSummary,null,false);
+
+/* ---------- live ticking ---------- */
+let lastBeep=0;
+function tick(){
+  const now=Date.now(),ack=LS.get('ack',{});
+  const ts=allTimers();
+  let ringing=false;
+  $('#strip').innerHTML=ts.map(({r,i,tm,left})=>{const over=tm.end&&left<=0;if(over)ringing=true;const x=r.steps[i];return`<div class="chip${over?' ring':''}"><b>${over?'Done':fmtT(left)}</b><span>${esc(x?.t||'')} · ${esc(r.title||r.pname)}</span>${over?`<button data-ack="${esc(r.id)}:${i}">Stop alarm</button>`:view!=='running'||curRun!==r.id?`<button data-goto="${esc(r.id)}">Open</button>`:''}</div>`}).join('');
+  for(const el of document.querySelectorAll('[data-clock]')){const[rid,i]=el.dataset.clock.split(':');const tm=S.runs.get(rid)?.timers?.[i];if(!tm)continue;const left=tm.end?(tm.end-now)/1000:tm.left;el.textContent=left<=0?'Done':fmtT(left);el.classList.toggle('over',left<=0)}
+  if(ringing&&now-lastBeep>2000){lastBeep=now;beep();navigator.vibrate?.([300,150,300])}
+  document.title=ringing?'⏰ Timer done · Benchmate':ts.length?fmtT(ts[0].left)+' · Benchmate':'Benchmate';
+}
+setInterval(tick,500);
+
+/* ---------- actions ---------- */
+function upd2(col,id,fn){const r=S[col].get(id);if(!r)return;const c=JSON.parse(JSON.stringify(r));fn(c);c.updated=Date.now();save(col,c)}
+function upd(id,fn){const r=S.runs.get(id);if(!r)return;const c=JSON.parse(JSON.stringify(r));fn(c);save('runs',c)}
+function startRun(pid,link){
+  const p=S.protocols.get(pid);if(!p)return;
+  dialog(`<h3>Start ${esc(p.name)}</h3><form id="sf"><label for="s-title">Run name or sample (optional)</label><input id="s-title" value="${esc(link?.title||'')}" placeholder="e.g. pUC19 clone 3, 16 Dec"><div class="row" style="margin-top:16px"><button class="pri" type="submit">Start</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const r={id:uid(),pid:p.id,pname:p.name,pver:p.ver||1,title:f.querySelector('#s-title').value.trim(),steps:p.steps||[],mix:p.mix||[],mixN:mixSt.n,mixX:mixSt.extra,lots:(p.mix||[]).filter(x=>!/water|h2o/i.test(x.n)).map(x=>({n:x.n,l:''})),samples:'',dev:'',photos:[],done:{},timers:{},notes:'',status:'running',started:Date.now()};
+    curRun=r.id;view='running';location.hash='running';save('runs',r);
+    if(link)upd2('plans',link.p,c=>{const it=(c.items||[]).find(x=>x.id===link.i);if(it)it.runId=r.id});
+  });
+}
+function dialog(html,onSubmit){
+  const d=$('#dlg');d.innerHTML=html;d.showModal?.();
+  d.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();onSubmit(e.target);d.close()});
+  d.querySelector('input,textarea')?.focus();
+}
+$('#dlg').addEventListener('click',e=>{if(e.target.dataset.close||e.target===$('#dlg'))$('#dlg').close()});
+$('#dlg').addEventListener('close',()=>{if(dirty)render()});
+
+document.addEventListener('click',e=>{
+  unlockAudio();
+  const b=e.target.closest('button,[data-go],img[data-big]');if(!b)return;const d=b.dataset;
+  const r=S.runs.get(curRun);
+  if(d.go){location.hash=d.go}
+  else if(d.switch){curRun=d.switch;render()}
+  else if(d.goto){curRun=d.goto;location.hash='running';view='running';render()}
+  else if(d.tick!=null&&r){upd(r.id,c=>{c.done=c.done||{};c.done[d.tick]=!c.done[d.tick]})}
+  else if(d.tstart!=null&&r){const s=r.steps[d.tstart].s;upd(r.id,c=>{c.timers=c.timers||{};c.timers[d.tstart]={end:Date.now()+s*1000,dur:s}})}
+  else if(d.tpause!=null&&r){upd(r.id,c=>{const t=c.timers[d.tpause];c.timers[d.tpause]={left:Math.max(0,(t.end-Date.now())/1000),dur:t.dur}})}
+  else if(d.tresume!=null&&r){upd(r.id,c=>{const t=c.timers[d.tresume];c.timers[d.tresume]={end:Date.now()+t.left*1000,dur:t.dur}})}
+  else if(d.tadd!=null&&r){upd(r.id,c=>{const t=c.timers[d.tadd];if(t.end)t.end=Math.max(t.end,Date.now())+60000;else t.left+=60})}
+  else if(d.tstop!=null&&r){upd(r.id,c=>{delete c.timers[d.tstop]})}
+  else if(d.ack){const[rid,i]=d.ack.split(':');upd(rid,c=>{c.timers[i]={fin:Date.now(),dur:c.timers[i]?.dur};c.done=c.done||{};c.done[i]=true})}
+  else if(d.hv){const p=S.protocols.get(openPid),h=p?.hist?.find(x=>x.ver==d.hv);if(h){let n=0;dialog(`<h3>${esc(h.name)} · version ${h.ver}</h3><p class="hint">${esc(when(h.t))}</p>${h.notes?`<pre class="plain hint">${esc(h.notes)}</pre>`:''}${(h.mix||[]).length?mixTable(h.mix,1,false):''}<ol class="steps" style="margin-top:10px">${h.steps.map(x=>x.h?`<li class="sec">${esc(x.t)}</li>`:`<li class="step"><span class="n">${++n}</span><div class="txt">${esc(x.t)}${x.s?` <span class="tag mid">${esc(fmtD(x.s))}</span>`:''}</div></li>`).join('')}</ol><form><p class="hint">Restoring makes this the newest version (v${(p.ver||1)+1}). Nothing is lost.</p><div class="row"><button class="pri" type="submit">Restore as new version</button><button type="button" data-close="1">Close</button></div></form>`,()=>{const c=JSON.parse(JSON.stringify(p));c.hist=[...(p.hist||[]),snapP(p)];c.ver=(p.ver||1)+1;Object.assign(c,{name:h.name,cat:h.cat,notes:h.notes,mix:h.mix,steps:h.steps,updated:Date.now()});save('protocols',c)})}}
+  else if(d.smgen){smGen()}
+  else if(d.smstop){smCtl?.abort()}
+  else if(d.smcopy){const t=$('#sm-out').value;navigator.clipboard?.writeText(t).then(()=>toast('Copied'),()=>{toast('Copy was blocked: select the text and copy by hand');$('#sm-out').select()})}
+  else if(d.plnew){planDialog(null)}
+  else if(d.plopen){plOpen=d.plopen;render();scrollTo(0,0)}
+  else if(d.plback){plOpen=null;render()}
+  else if(d.pladd){stepDialog(S.plans.get(d.pladd),null)}
+  else if(d.pledit){planDialog(S.plans.get(d.pledit))}
+  else if(d.pliedit){const[a,b2]=d.pliedit.split(':'),pl=S.plans.get(a),it=pl?.items.find(x=>x.id===b2);if(it)stepDialog(pl,it)}
+  else if(d.plidel){const[a,b2]=d.plidel.split(':');$('#dlg').close();upd2('plans',a,c=>{c.items=c.items.filter(x=>x.id!==b2)})}
+  else if(d.plck){const[a,b2]=d.plck.split(':');upd2('plans',a,c=>{const it=c.items.find(x=>x.id===b2);if(it)it.done=!it.done})}
+  else if(d.plrun){const[a,b2]=d.plrun.split(':'),pl=S.plans.get(a),it=pl?.items.find(x=>x.id===b2);if(it)startRun(it.pid,{p:a,i:b2,title:it.title===S.protocols.get(it.pid)?.name?'':it.title})}
+  else if(d.pldel){const pl=S.plans.get(d.pldel);dialog(`<h3>Delete ${esc(pl?.name)}?</h3><p class="hint">Past runs stay in the log.</p><form><div class="row"><button class="danger" type="submit">Delete plan</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>{plOpen=null;remove('plans',d.pldel)})}
+  else if(d.stnew){stDialog(null)}
+  else if(d.stf){stFilter=d.stf;render()}
+  else if(d.stopen){const it=S.stock.get(d.stopen);if(it)stDetail(it)}
+  else if(d.stedit){$('#dlg').close();const it=S.stock.get(d.stedit);if(it)stDialog(it)}
+  else if(d.stdel){const it=S.stock.get(d.stdel);$('#dlg').close();dialog(`<h3>Delete ${esc(it?.name)}?</h3><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>remove('stock',d.stdel))}
+  else if(d.stqty){const[id,dl]=d.stqty.split(':');upd2('stock',id,c=>{c.qty=Math.max(0,Math.round(((parseFloat(c.qty)||0)+parseInt(dl))*1000)/1000)})}
+  else if(d.stord){$('#dlg').close();upd2('stock',d.stord,c=>{c.ordered=true;c.need=false})}
+  else if(d.strec){const it=S.stock.get(d.strec);$('#dlg').close();dialog(`<h3>${esc(it?.name)} arrived</h3><form><label for="ar-n">How many arrived? (${esc(it?.unit||'units')})</label><input id="ar-n" inputmode="decimal" value="${esc(it?.rq||1)}"><div class="row" style="margin-top:14px"><button class="pri" type="submit">Add to stock</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{const n=parseNum(f.querySelector('#ar-n').value)||0;upd2('stock',d.strec,c=>{c.qty=Math.round(((parseFloat(c.qty)||0)+n)*1000)/1000;c.ordered=false;c.need=false})})}
+  else if(d.stcopy){const t=orderText();navigator.clipboard?.writeText(t).then(()=>toast('Order list copied'),()=>toast('Copy was blocked by the browser'))}
+  else if(d.fznew){boxDialog(null)}
+  else if(d.box){fzOpen=d.box;fzHl='';render();scrollTo(0,0)}
+  else if(d.boxgo){fzOpen=d.boxgo;fzHl=d.hl||'';render();scrollTo(0,0)}
+  else if(d.fzback){fzOpen=null;fzHl='';render()}
+  else if(d.fzedit){boxDialog(S.boxes.get(d.fzedit))}
+  else if(d.fzdel){const x=S.boxes.get(d.fzdel);dialog(`<h3>Delete ${esc(x?.name)}?</h3><p class="hint">${slotCount(x)} tube records will be removed. This cannot be undone.</p><form><div class="row"><button class="danger" type="submit">Delete box</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>{fzOpen=null;remove('boxes',d.fzdel)})}
+  else if(d.slot&&fzOpen&&S.boxes.get(fzOpen)){slotDialog(S.boxes.get(fzOpen),d.slot)}
+  else if(d.clearslot){const b=S.boxes.get(fzOpen);if(b){const o=JSON.parse(JSON.stringify(b));delete o.slots[d.clearslot];o.updated=Date.now();$('#dlg').close();save('boxes',o)}}
+  else if(d.prmode){prMode=d.prmode;calcStale=true;render()}
+  else if(d.prdesign){runDesign()}
+  else if(d.copytxt!=null){navigator.clipboard?.writeText(d.copytxt).then(()=>toast('Copied'),()=>toast('Copy was blocked by the browser'))}
+  else if(d.labtab){labTab=d.labtab;calcStale=true;render();scrollTo(0,0)}
+  else if(d.newcalc){calcDraft={name:'',inputs:'',outs:'',note:''};render();scrollTo(0,0)}
+  else if(d.editcalc){const c=S.calcs.get(d.editcalc);if(c){calcDraft={id:c.id,name:c.name,inputs:calcInText(c.inputs),outs:calcOutText(c.outs),note:c.note||''};render();scrollTo(0,0)}}
+  else if(d.ccancel){calcDraft=null;calcStale=true;render()}
+  else if(d.delcalc){const c=S.calcs.get(d.delcalc);dialog(`<h3>Delete ${esc(c?.name)}?</h3><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>{calcStale=true;remove('calcs',d.delcalc)})}
+  else if(d.ask){openAssistant(d.ask)}
+  else if(d.aigen){openAssistant(null)}
+  else if(d.aifirst){aiAsk('',true)}
+  else if(d.aistop){aiCtl?.abort()}
+  else if(d.export){exportRun(d.export)}
+  else if(d.expclose){$('#exp').hidden=true}
+  else if(d.expprint){window.print()}
+  else if(d.expmd){const t=mdRun(S.runs.get(d.expmd));navigator.clipboard?.writeText(t).then(()=>toast('Markdown copied'),()=>{toast('Copy was blocked: use the text box below');const m=$('#mdbox');m?.closest('details')?.setAttribute('open','');m?.select()}) ?? toast('Use the text box below')}
+  else if(d.finish){flush();finish(d.finish)}
+  else if(d.addlot){flush();upd(curRun,c=>{c.lots=c.lots||[];c.lots.push({n:'',l:''})})}
+  else if(d.photo){photoTarget=d.photo;$('#pf').value='';$('#pf').click()}
+  else if(d.big){getPhoto(d.big).then(x=>x&&dialog(`<img src="${x}" alt="Run photo" style="width:100%;border-radius:10px"><div class="row" style="margin-top:12px"><button type="button" data-close="1">Close</button><button type="button" class="danger" data-delph="${esc(d.big)}">Remove photo</button></div>`))}
+  else if(d.delph){const id=d.delph;$('#dlg').close();const rr=runs().find(x=>(x.photos||[]).includes(id));if(rr)upd(rr.id,c=>{c.photos=c.photos.filter(x=>x!==id)});if(mode==='db')DB.doc('photos/'+id).delete().catch(()=>{});else try{localStorage.removeItem('lb.ph.'+id)}catch{};PH.delete(id)}
+  else if(d.abort){dialog(`<h3>Discard this run?</h3><p class="hint">It will not be saved to the log.</p><form><div class="row"><button class="danger" type="submit">Discard</button><button type="button" data-close="1">Keep it</button></div></form>`,()=>{remove('runs',d.abort);curRun=null})}
+  else if(d.new){editDraft={name:'',cat:'',notes:'',mix:'',text:''};render()}
+  else if(d.open){openPid=d.open;render();scrollTo(0,0)}
+  else if(d.back){openPid=null;render()}
+  else if(d.start||d.rerun){startRun(d.start||d.rerun)}
+  else if(d.edit){const p=S.protocols.get(d.edit);editDraft={id:p.id,name:p.name,cat:p.cat||'',notes:p.notes||'',mix:mixToText(p.mix),text:stepsToText(p.steps)};render()}
+  else if(d.dup){const p=S.protocols.get(d.dup);const c={...JSON.parse(JSON.stringify(p)),id:uid(),name:p.name+' (copy)',updated:Date.now(),ver:1,hist:[]};save('protocols',c);openPid=c.id;render()}
+  else if(d.del){const p=S.protocols.get(d.del);dialog(`<h3>Delete ${esc(p?.name)}?</h3><p class="hint">Past runs stay in the log.</p><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>{remove('protocols',d.del);openPid=null})}
+  else if(d.cancel){editDraft=null;render()}
+  else if(d.lnote){const x=S.runs.get(d.lnote);dialog(`<h3>Notes</h3><form><textarea id="ln" style="min-height:160px">${esc(x.notes)}</textarea><div class="row" style="margin-top:14px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>upd(x.id,c=>{c.notes=f.querySelector('#ln').value}))}
+  else if(d.ldel){dialog(`<h3>Delete this run from the log?</h3><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>remove('runs',d.ldel))}
+  else if(d.copylog){const txt=logRuns().map(r=>`${when(r.started)} · ${r.pname}${r.title?' · '+r.title:''}${r.outcome?' · '+r.outcome:''}${r.samples?'\nSamples: '+r.samples:''}${(r.lots||[]).some(l=>l.l)?'\nLots: '+r.lots.filter(l=>l.l).map(l=>l.n+' '+l.l).join(', '):''}${r.dev?'\nDeviations: '+r.dev:''}\n${r.notes||''}`.trim()).join('\n\n');navigator.clipboard?.writeText(txt).then(()=>toast('Log copied'),()=>toast('Copy was blocked by the browser'))}
+  else if(b.id==='wake'){navigator.wakeLock?.request('screen').then(()=>toast('Screen stays on while this page is open'),()=>toast('This browser does not allow keeping the screen on')) ?? toast('This browser does not allow keeping the screen on')}
+});
+function finish(id){
+  const r=S.runs.get(id);
+  dialog(`<h3>Finish ${esc(r.title||r.pname)}</h3><form><label>How did it go?</label><div class="seg">${[['worked','Worked'],['partly','Partly'],['failed','Failed']].map(([v,l],k)=>`<input type="radio" name="oc" id="oc${k}" value="${v}"${k?'':' checked'}><label for="oc${k}">${l}</label>`).join('')}</div>
+  <label for="fn">Result and notes</label><textarea id="fn" placeholder="e.g. band at ~1.2 kb, 85 ng/µL, A260/280 1.86">${esc(r.notes)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save to log</button><button type="button" data-close="1">Back</button></div></form>`,f=>{
+    upd(id,c=>{c.status='done';c.ended=Date.now();c.outcome=f.querySelector('[name=oc]:checked')?.value;c.notes=f.querySelector('#fn').value;c.timers={}});
+    curRun=null;toast('Saved to the log');
+  });
+}
+document.addEventListener('submit',e=>{
+  if(e.target.id==='cf'){
+    e.preventDefault();const g=i=>$('#'+i).value;
+    try{
+      const inputs=parseCalcInputs(g('c-in')),outs=parseCalcOuts(g('c-out'));
+      if(!outs.length)throw new Error('Add at least one result line.');
+      const seen=new Set(),vars={};
+      for(const x of inputs){if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(x.k)||x.k==='pi'||FN[x.k])throw new Error('Bad variable name: '+x.k);if(seen.has(x.k))throw new Error('Variable used twice: '+x.k);seen.add(x.k);vars[x.k]=1}
+      for(const o of outs)evalF(o.e,vars);
+      const c={id:calcDraft.id||uid(),name:g('c-name').trim(),inputs,outs,note:g('c-note').trim(),updated:Date.now()};
+      calcDraft=null;calcStale=true;document.activeElement?.blur();save('calcs',c);
+    }catch(err){toast(err.message)}
+    return;
+  }
+  if(e.target.id!=='ef')return;e.preventDefault();
+  const g=i=>$('#'+i).value;
+  const old=editDraft.id?S.protocols.get(editDraft.id):null;
+  const p={id:editDraft.id||uid(),name:g('e-name').trim(),cat:g('e-cat').trim(),notes:g('e-notes'),mix:parseMix(g('e-mix')),steps:parseSteps(g('e-steps')),updated:Date.now()};
+  if(!p.steps.length){toast('Add at least one step');return}
+  p.ver=old?.ver||1;p.hist=old?.hist||[];
+  if(old&&sig(old)!==sig(p)){p.hist=[...p.hist,snapP(old)];p.ver=(old.ver||1)+1;toast('Saved as version '+p.ver)}
+  else if(old&&old.updated&&!old.ver)p.updated=old.updated;
+  editDraft=null;openPid=p.id;document.activeElement?.blur();save('protocols',p);
+});
+let noteT,detT;
+function flush(){
+  clearTimeout(detT);clearTimeout(noteT);
+  const r=S.runs.get(curRun);if(!r||!$('#d-samples'))return;
+  const c=JSON.parse(JSON.stringify(r));
+  c.samples=$('#d-samples').value;c.dev=$('#d-dev').value;
+  if($('#rnote'))c.notes=$('#rnote').value;
+  const rows=[...document.querySelectorAll('#lots .lot')].map(x=>({n:x.querySelector('[data-lotn]').value,l:x.querySelector('[data-lotl]').value}));
+  c.lots=rows.filter((x,i)=>x.n.trim()||x.l.trim()||i<rows.length);
+  if(JSON.stringify(c)!==JSON.stringify(r))save('runs',c);
+}
+function mixUpdate(card){
+  const n=Math.max(0,parseNum(card.querySelector('.mixn').value)||0),extra=card.querySelector('.mixx').checked,[k,id]=card.dataset.mixsrc.split(':');
+  const src=k==='p'?S.protocols.get(id):S.runs.get(id);if(!src)return;
+  card.querySelector('.mixout').innerHTML=mixTable(src.mix||[],n,extra);
+  mixSt={n,extra};LS.set('mix',mixSt);
+  if(k==='r'){clearTimeout(mixT);mixT=setTimeout(()=>{const r=S.runs.get(id);if(r){const c=JSON.parse(JSON.stringify(r));c.mixN=n;c.mixX=extra;save('runs',c)}},800)}
+}
+let mixT;
+document.addEventListener('change',e=>{if(e.target.id==='pf'){const f=e.target.files?.[0];if(f)addPhoto(f)}});
+document.addEventListener('input',e=>{
+  const t=e.target,cc=t.closest?.('[data-calc]');if(cc){runCalc(cc);return}
+  if(t.id==='sm-p'){smPeriod=t.value;$('#sm-dates').hidden=smPeriod!=='custom';$('#sm-runs').innerHTML=smRunsHtml();return}
+  if(t.id==='sm-f'||t.id==='sm-t'){if(t.id==='sm-f')smFrom=t.value;else smTo=t.value;$('#sm-runs').innerHTML=smRunsHtml();return}
+  if(t.id==='sm-out'){smText=t.value;return}
+  if(t.id==='st-q'){stQ=t.value;$('#st-list').innerHTML=stListHtml();return}
+  if(t.id==='si-b'&&t.value){const m=stItems().find(x=>x.brand&&x.brand.toLowerCase()===t.value.trim().toLowerCase()&&(x.web||x.contact));if(m){const w=$('#si-w'),c=$('#si-t');if(w&&!w.value)w.value=m.web||'';if(c&&!c.value)c.value=m.contact||''}return}
+  if(t.id==='fz-q'){fzQ=t.value;$('#fz-res').innerHTML=fzResHtml(fzQ);return}
+  if(t.id==='bx-p'&&t.value){const[r,c]=t.value.split('x');$('#bx-r').value=r;$('#bx-c').value=c;return}
+  if(t.dataset?.pd){prDes[t.dataset.pd]=t.type==='checkbox'?t.checked:t.value;updatePd();return}
+  if(t.id==='pr-f'||t.id==='pr-r'){prSeq[t.id==='pr-f'?'f':'r']=t.value;runPrimers();return}
+  if(t.dataset?.ps!=null){runPrimers();return}
+  const mc=t.closest?.('[data-mixsrc]');if(mc&&(t.classList.contains('mixn')||t.classList.contains('mixx'))){mixUpdate(mc);return}
+  if(t.hasAttribute?.('data-rf')||t.hasAttribute?.('data-lotn')||t.hasAttribute?.('data-lotl')){clearTimeout(detT);detT=setTimeout(flush,700);return}
+  if(e.target.id==='rnote'){const id=curRun,v=e.target.value;clearTimeout(noteT);noteT=setTimeout(()=>{const r=S.runs.get(id);if(r&&r.notes!==v){const c=JSON.parse(JSON.stringify(r));c.notes=v;S.runs.set(id,c);mode==='db'?save('runs',c):save('runs',c)}},800)}
+  if(calcDraft&&e.target.id?.startsWith('c-')){const k={'c-name':'name','c-in':'inputs','c-out':'outs','c-note':'note'}[e.target.id];if(k)calcDraft[k]=e.target.value;snap()}
+  if(editDraft&&e.target.id?.startsWith('e-')){const k={'e-name':'name','e-cat':'cat','e-notes':'notes','e-mix':'mix','e-steps':'text'}[e.target.id];editDraft[k]=e.target.value;snap()}
+});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},50));
+
+/* ---------- routing & restore ---------- */
+function route(){calcStale=true;calcDraft=null;const h=location.hash.slice(1);view=['protocols','log','running','calc','lab'].includes(h)?h:'running';if(view!=='protocols'){openPid=null}render()}
+addEventListener('hashchange',route);
+function snap(){window.claude?.hot?.snapshot?.(()=>({view,curRun,openPid,editDraft,calcDraft}))}
+function start(d){d=d||{};curRun=d.curRun||null;openPid=d.openPid||null;editDraft=d.editDraft||null;calcDraft=d.calcDraft||null;if(d.view&&!location.hash)location.hash=d.view;route();connect()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
