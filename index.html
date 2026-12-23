@@ -218,12 +218,14 @@ async function sbDb(){
   const cfg=window.BENCHMATE||{};
   if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)return null;
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  const rec=/type=recovery/.test(location.hash);
   const sb=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
   let {data:{session}}=await sb.auth.getSession();
   if(!session)session=await authGate(sb);
   if(!session)return null;
   const uid=session.user.id;
   ACC={sb,email:session.user.email||'',since:session.user.created_at||''};acctBtn();
+  if(rec)setTimeout(resetDialog,400);
   const rowsOf=async c=>{const{data,error}=await sb.from('docs').select('path,data').eq('user_id',uid).like('path',c+'/%');if(error)throw error;return data||[]};
   const chg=(type,path,data)=>({type,doc:{id:path.slice(path.indexOf('/')+1),data:()=>data}});
   return{
@@ -251,6 +253,7 @@ function authGate(sb){
     <label>Password (min. 8 characters)<input id="au-p" type="password" autocomplete="current-password" minlength="8" required></label>
     <div id="au-m" class="hint" style="min-height:1.2em"></div>
     <div class="row"><button class="pri" data-a="in" type="submit">Sign in</button><button type="button" data-a="up">Create account</button></div>
+    <button type="button" data-a="forgot">Forgot password? Email me a reset link</button>
     <button type="button" data-a="local">Use on this device only (no account)</button></form>`;
     document.body.append(d);d.showModal();d.addEventListener('cancel',e=>e.preventDefault());
     const m=d.querySelector('#au-m'),go=async a=>{
@@ -264,6 +267,13 @@ function authGate(sb){
     };
     d.querySelector('form').addEventListener('submit',e=>{e.preventDefault();go('in')});
     d.querySelector('[data-a=up]').onclick=()=>go('up');
+    d.querySelector('[data-a=forgot]').onclick=async()=>{
+      const email=d.querySelector('#au-e').value.trim();
+      if(!email){m.textContent='Enter your email above first.';return}
+      m.textContent='…';
+      const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+      m.textContent=error?'Could not send the email: '+error.message:'If this email has an account, a reset link is on its way. Open it on this device, then choose a new password.';
+    };
     d.querySelector('[data-a=local]').onclick=()=>{d.close();d.remove();res(null)};
   });
 }
@@ -2436,11 +2446,24 @@ function acctPanel(){
   <div class="row" style="margin-top:12px">${ACC?'<button class="danger" data-x="acout:">Sign out</button>':''}<button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
 }
 function pwDialog(){
-  dialog(`<h3>Change password</h3><form><label for="pw1">New password (min. 8 characters)</label><input id="pw1" type="password" autocomplete="new-password" minlength="8" required><label for="pw2">Repeat the new password</label><input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
-  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Change password</button><button type="button" data-close="1">Cancel</button></div></form>`,async f=>{
-    const a=f.querySelector('#pw1').value,b=f.querySelector('#pw2').value;
+  dialog(`<h3>Change password</h3><form><label for="pw0">Current password</label><input id="pw0" type="password" autocomplete="current-password" required>
+  <label for="pw1">New password (min. 8 characters)</label><input id="pw1" type="password" autocomplete="new-password" minlength="8" required><label for="pw2">Repeat the new password</label><input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Change password</button><button type="button" data-close="1">Cancel</button></div>
+  <p class="hint" style="margin-top:12px">Forgot the current one? <button type="button" class="ghost" data-x="acforgot:" style="padding:0;min-height:0">Email me a reset link</button></p></form>`,async f=>{
+    const o=f.querySelector('#pw0').value,a=f.querySelector('#pw1').value,b=f.querySelector('#pw2').value;
     if(a.length<8){toast('Use at least 8 characters.');return}
-    if(a!==b){toast('The two passwords differ. Try again.');setTimeout(pwDialog,0);return}
+    if(a!==b){toast('The two new passwords differ. Try again.');setTimeout(pwDialog,0);return}
+    const chk=await ACC.sb.auth.signInWithPassword({email:ACC.email,password:o});
+    if(chk.error){toast('The current password is wrong.');setTimeout(pwDialog,0);return}
+    const{error}=await ACC.sb.auth.updateUser({password:a});
+    toast(error?'Could not change the password: '+error.message:'Password changed.');
+  });
+}
+function resetDialog(){
+  dialog(`<h3>Choose a new password</h3><p class="hint">You opened a reset link, so the old password is not needed.</p><form><label for="rp1">New password (min. 8 characters)</label><input id="rp1" type="password" autocomplete="new-password" minlength="8" required><label for="rp2">Repeat the new password</label><input id="rp2" type="password" autocomplete="new-password" minlength="8" required>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save new password</button><button type="button" data-close="1">Later</button></div></form>`,async f=>{
+    const a=f.querySelector('#rp1').value,b=f.querySelector('#rp2').value;
+    if(a!==b){toast('The two passwords differ. Try again.');setTimeout(resetDialog,0);return}
     const{error}=await ACC.sb.auth.updateUser({password:a});
     toast(error?'Could not change the password: '+error.message:'Password changed.');
   });
@@ -2452,6 +2475,7 @@ document.addEventListener('click',async e=>{
   const el=e.target.closest?.('[data-x]');if(!el)return;const a=el.dataset.x.split(':')[0];
   if(a==='acbk'){$('#dlg').close();backupDownload()}
   else if(a==='acpw'){$('#dlg').close();pwDialog()}
+  else if(a==='acforgot'&&ACC){const{error}=await ACC.sb.auth.resetPasswordForEmail(ACC.email,{redirectTo:location.origin+location.pathname});$('#dlg').close();toast(error?'Could not send the email: '+error.message:'Reset link sent to '+ACC.email+'. Open it on this device.')}
   else if(a==='acout'&&ACC){await ACC.sb.auth.signOut();location.reload()}
 });
 document.addEventListener('change',e=>{if(e.target.name==='th'){LS.set('theme',e.target.value);applyTheme()}});
