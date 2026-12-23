@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f8f5,#0f1411);--ink:light-dark(#1a2a21,#e8f0ea);--mute:light-dark(#5d6b62,#98a89e);--line:light-dark(#e1e7df,#26302a);--card:light-dark(#ffffff,#171e19);--acc:light-dark(#2f7d5b,#4cb88a);--blue:var(--acc);--tape:light-dark(#e1f1e8,#1f3a2c);--tapeink:light-dark(#1d5a40,#bfe8cf);--red:light-dark(#c62828,#ff7a7a);--ok:light-dark(#2f7d5b,#5fd39a)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f5,#0f1411);--ink:light-dark(#1c2b24,#e8f0ea);--mute:light-dark(#5d6b62,#98a89e);--line:light-dark(#e1e8e1,#26302a);--card:light-dark(#ffffff,#171e19);--acc:light-dark(#2f7d5b,#4cb88a);--blue:var(--acc);--tape:light-dark(#e3f1e9,#1f3a2c);--tapeink:light-dark(#1d6444,#bfe8cf);--gcard:light-dark(#2f7d5b,#235a41);--amb:light-dark(#fff1d6,#4a3a14);--ambink:light-dark(#8a5a00,#ffd98a);--mute2:light-dark(#7b8d83,#7f9086);--cl:light-dark(#e4ebe4,#26302a);--red:light-dark(#c62828,#ff7a7a);--ok:light-dark(#2f7d5b,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -179,6 +179,68 @@ ol.tc{margin:10px 0 0;padding-left:22px;display:grid;gap:10px}
 .acct svg{width:20px;height:20px}
 .acrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .acrow span:first-child{color:var(--mute)}.acrow span:last-child{text-align:right;overflow-wrap:anywhere}
+
+/* ---- Meadow overrides ---- */
+h2{font-size:clamp(24px,6vw,27px)}
+.hide-d{display:block}.show-d{display:none}
+#side .logo{display:flex;align-items:center;gap:10px;padding:2px 10px 14px;font:800 21px Inter,sans-serif;color:var(--ink)}
+#side .logo i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:grid;place-items:center;color:#fff}
+#side .logo svg{width:16px;height:16px}
+.nv{width:18px;height:18px;flex:none}
+#hg{display:none}
+.tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 18px}
+.tg a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;padding:10px 4px;border-radius:14px;background:var(--card);border:1px solid var(--cl);color:var(--ink);text-decoration:none;font:600 12px/1.2 Inter,sans-serif;text-align:center}
+.tg a svg{width:22px;height:22px;color:var(--acc)}
+.gh{font:700 11px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2);margin:18px 2px 8px}
+.card,.stat,.item,details.log,.tile{border-color:var(--cl);border-radius:18px}
+.mg{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.mg .card{margin:0}
+.gc{background:var(--gcard);color:#fff;border:0;border-radius:18px;padding:20px}
+.gc .k{font:700 11px/1 Inter,sans-serif;letter-spacing:.08em;opacity:.8}
+.gc .pn{font:700 21px/1.2 Inter,sans-serif;margin:10px 0 2px}
+.gc .sx{opacity:.85;font-size:14px}
+.gc .bt{font:800 46px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;margin:18px 0 2px}
+.gc .rm{opacity:.85;font-size:14px}
+.gc .pb{height:8px;border-radius:9px;background:#fff4;margin:16px 0;overflow:hidden}.gc .pb i{display:block;height:100%;background:#fff}
+.gc .bt.over{color:#ffd0d0}
+.gc .rw{display:flex;gap:10px;flex-wrap:wrap}
+.gc button{border:0;min-height:44px}
+.gc .w{background:#fff;color:#1d6444}.gc .t{background:#fff3;color:#fff}
+.gc .hint{color:inherit;opacity:.85}
+.pill{display:inline-block;font:700 11px/1 Inter,sans-serif;padding:5px 9px;border-radius:999px;background:var(--tape);color:var(--tapeink);white-space:nowrap}
+.pill.am{background:var(--amb);color:var(--ambink)}
+.lr{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--cl);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;border-radius:0;width:100%;text-align:left;min-height:48px;font-weight:600}
+.lr:first-of-type{border-top:0}
+.lr>div{flex:1}.lr .m{font-weight:400;color:var(--mute);font-size:13px}
+.mg h3{font-size:16px;margin-bottom:6px}
+.m3{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.m3 .card{margin:0}.m3 b{display:block;font:800 30px/1.1 Inter,sans-serif;margin:6px 0 2px}
+.m3 .k{font:700 11px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)}
+#tabs{border-top-color:var(--cl)}
+@media(max-width:899px){.hide-m{display:none!important}}
+@media(min-width:900px){
+  .shell{grid-template-columns:228px minmax(0,1fr)}
+  #side{padding:20px 12px;border-right-color:var(--cl)}
+  #side .grp{color:var(--mute2)}
+  #side a{gap:10px;font-weight:600;min-height:38px}
+  #side a svg{color:var(--mute)}
+  #side a.on svg{color:var(--tapeink)}
+  header.top{border-bottom:0}
+  .bar{max-width:1180px;padding:22px 28px 6px}
+  main{max-width:1180px;padding:10px 28px 40px}
+  #hg{display:block;margin-right:auto}
+  #hg h2{font-size:27px}#hg p{margin:4px 0 0;color:var(--mute);font-size:14px}
+  #jump{flex:none;width:230px;border-radius:11px;background:var(--card);border-color:var(--cl)}
+  .acct{width:40px;height:40px}
+  .mg{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+  .mg .gc{grid-row:span 2;padding:28px;display:flex;flex-direction:column}
+  .gc .bt{font-size:62px;margin-top:auto}.gc .pn{font-size:21px}
+  .gc .pb{margin:18px 0}
+  .m3{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+  .tg{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .hide-d{display:none!important}.show-d{display:block}
+}
+body[data-view=today] #strip .chip:not(.ring){display:none}
 </style>
 </head>
 <body>
@@ -188,6 +250,7 @@ ol.tc{margin:10px 0 0;padding-left:22px;display:grid;gap:10px}
 <header class="top">
   <div class="bar">
     <h1>Benchmate</h1>
+    <div id="hg"></div>
     <input id="jump" type="search" list="jumpl" placeholder="Jump to a tool…" aria-label="Jump to a tool"><datalist id="jumpl"></datalist>
     <button id="acct" class="acct" aria-label="Account and settings" aria-haspopup="dialog"></button>
   </div>
@@ -587,6 +650,7 @@ function render(){
   const cur=view==='lab'?'lab/'+labTab:view,tab={today:'today',running:'today',protocols:'protocols',log:'log'}[view]||'tools';
   document.querySelectorAll('#side a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+cur));
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.tab===tab));
+  document.body.dataset.view=view;$('#hg').innerHTML=view==='today'?'<h2>'+greet()+'</h2><p id="hsub"></p>':'';
   const m=$('#main');
   const keep=view==='calc'?'#calc-root':(view==='lab'&&LABKEEP.has(labTab))?'#lab-root':null;
   if(keep&&$(keep)&&!calcStale&&!calcDraft&&mode!=='loading')return;
@@ -596,6 +660,7 @@ function render(){
   if(view==='log')drawLog();
   if(view==='lab'){calcStale=false;LABRUN[labTab]?.()}
   if(view==='calc'){calcStale=false;document.querySelectorAll('[data-calc]').forEach(runCalc)}
+  if(view==='today'&&$('#hsub'))$('#hsub').textContent=window.__sub||'';
   hydratePhotos();
   tick();
   snap();
@@ -809,28 +874,48 @@ async function aiAsk(q,first){
 /* ---------- navigation, Today and Tools ---------- */
 const NAV=[['Bench',[['running','Running'],['protocols','Protocols'],['log','Log'],['lab/images','Images'],['lab/trouble','Troubleshoot']]],['Design',[['lab/primers','Primers'],['lab/seq','Sequence'],['lab/qpcr','qPCR'],['calc','Calculation']]],['Inventory',[['lab/freezer','Freezer'],['lab/stock','Stock'],['lab/catalog','Catalog'],['lab/antibodies','Antibodies']]],['Plan',[['lab/planner','Planner'],['lab/summary','Summary']]]];
 const ICON=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-$('#side').innerHTML='<h1>Benchmate</h1><a href="#today">Today</a>'+NAV.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([k,n])=>`<a href="#${k}">${n}</a>`).join('')).join('');
+const NI={today:'<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',running:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',protocols:'<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>',log:'<path d="M4 5h16M4 12h16M4 19h10"/>','lab/images':'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-9 9"/>','lab/trouble':'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>','lab/primers':'<path d="M4 8h16M4 16h16M8 4v16M16 4v16"/>','lab/seq':'<path d="M4 6h4M11 6h9M4 12h9M16 12h4M4 18h6M13 18h7"/>','lab/qpcr':'<path d="M3 20c3 0 4-14 9-14s6 14 9 14"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>','lab/freezer':'<path d="M12 3v18M4 7.5l16 9M20 7.5l-16 9"/>','lab/stock':'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>','lab/catalog':'<path d="M4 19V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 002 2h13"/>','lab/antibodies':'<path d="M12 21v-8M12 13L6 4M12 13l6-9"/>','lab/planner':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','lab/summary':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
+const NIC=k=>ICON(NI[k]||'').replace('<svg ','<svg class="nv" ');
+$('#side').innerHTML='<div class="logo"><i>'+ICON('<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/>')+'</i>Benchmate</div><a href="#today">'+NIC('today')+'Today</a>'+NAV.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([k,n])=>`<a href="#${k}">${NIC(k)}${n}</a>`).join('')).join('');
 $('#tabs').innerHTML=[['today','Today','<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>'],['protocols','Protocols','<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>'],['tools','Tools','<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],['log','Log','<path d="M4 5h16M4 12h16M4 19h10"/>']].map(([k,n,d])=>`<a href="#${k}" data-tab="${k}">${ICON(d)}${n}</a>`).join('')+`<button id="tab-you">${ICON('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>')}You</button>`;
 $('#tab-you').addEventListener('click',()=>acctPanel());
 $('#jumpl').innerHTML=[['today','Today'],...NAV.flatMap(x=>x[1])].map(([k,n])=>`<option value="${n}">`).join('');
 $('#jump').addEventListener('change',e=>{const q=e.target.value.trim().toLowerCase(),all=[['today','Today'],...NAV.flatMap(x=>x[1])],m=all.find(x=>x[1].toLowerCase()===q)||all.find(x=>x[1].toLowerCase().includes(q));if(m){location.hash=m[0];e.target.value='';e.target.blur()}});
 function vTools(){
-  return`<h2>Tools</h2>`+NAV.map(([g,l])=>`<div class="sec">${g}</div><div class="tiles">${l.map(([k,n])=>`<a class="tile" href="#${k}"><i>${esc(n[0])}</i>${n}</a>`).join('')}</div>`).join('');
+  return`<h2>Tools</h2>`+NAV.map(([g,l])=>`<div class="gh">${g}</div><div class="tg">${l.map(([k,n])=>`<a href="#${k}">${NIC(k)}${n}</a>`).join('')}</div>`).join('');
 }
+function who(){const e=ACC?.email||'';const n=e.split('@')[0].replace(/[._-]+/g,' ').trim().split(' ')[0];return n?n[0].toUpperCase()+n.slice(1):''}
+function greet(){const h=new Date().getHours(),g=h<12?'Good morning':h<18?'Good afternoon':'Good evening',n=who();return g+(n?', '+esc(n):'')}
 function vToday(){
   const a=active(),ts=allTimers(),t=todayStr(),due=[];
   for(const pl of plans())for(const it of pl.items||[])if(!it.done&&taskDue(pl,it)<=t&&taskDue(pl,it)>=ymd(addDays(t,-7)))due.push({pl,it});
   const st=stItems(),low=st.filter(it=>stStatus(it).includes('low')),exp=st.filter(it=>{const s=stStatus(it);return s.includes('expired')||s.includes('soon')}),ord=st.filter(needsOrder);
-  const bx=boxes(),free=bx.reduce((n,b)=>n+b.rows*b.cols-slotCount(b),0),wk=runs().filter(r=>r.status!=='running'&&(r.ended||0)>Date.now()-6048e5).length;
-  const al=(n,txt,go)=>n?`<button class="item" style="margin-top:8px" data-go="${go}"><div><div class="t">${txt}</div></div></button>`:'';
-  const r=a[0],tm=ts[0];
-  const run=r?`<h3>Running</h3><p class="hint" style="margin:6px 0">${esc(r.title||r.pname)}${a.length>1?' and '+(a.length-1)+' more':''}</p>${tm?`<div class="clock" data-clock="${esc(tm.r.id)}:${tm.i}">${fmtT(tm.left)}</div><p class="hint" style="margin:6px 0">${esc(tm.r.steps[tm.i]?.t||'')}</p>`:''}<div class="row" style="margin-top:10px"><button class="pri" data-goto="${esc(r.id)}">Open run</button></div>`:`<h3>Nothing running</h3><p class="hint">Pick a protocol and press Start run.</p><div class="row"><button class="pri" data-go="protocols">Choose a protocol</button></div>`;
-  const plan=due.length?due.slice(0,5).map(({pl,it})=>`<button class="item" style="margin-top:8px" data-go="lab/planner"><div><div class="t">${esc(it.title)}</div><div class="m">${esc(pl.name)}${taskDue(pl,it)<t?' · overdue':''}</div></div></button>`).join(''):'<p class="hint">Nothing due today.</p>';
-  const alerts=al(low.length,low.length+' low on stock: '+esc(low.slice(0,3).map(x=>x.name).join(', ')),'lab/stock')+al(exp.length,exp.length+' expired or expiring soon','lab/stock')+al(ord.length,ord.length+' on the order list','lab/stock')+al(free,free+' free freezer slots in '+bx.length+' boxes','lab/freezer');
-  return`<h2>Today</h2><p class="hint" style="margin:4px 0 16px">${esc(new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))}</p>
-  <div class="dash"><div class="card">${run}</div><div class="card"><h3>Today's plan</h3>${plan}</div>
-  <div class="card wide"><h3>Alerts</h3>${alerts||'<p class="hint">All clear.</p>'}</div>
-  <div class="stats wide"><div class="stat"><b>${wk}</b><span>runs this week</span></div><div class="stat"><b>${S.protocols.size}</b><span>protocols</span></div><div class="stat"><b>${st.length}</b><span>stock items</span></div><div class="stat"><b>${free}</b><span>free freezer slots</span></div></div></div>`;
+  const bx=boxes(),free=bx.reduce((n,b)=>n+b.rows*b.cols-slotCount(b),0);
+  const r=a[0];
+  let run;
+  if(r){
+    const rs=realSteps(r),nd=rs.filter(([,i])=>r.done?.[i]).length,tm=ts.find(x=>x.r.id===r.id),over=tm&&tm.tm.end&&tm.left<=0;
+    run=`<div class="card gc"><div class="k">RUNNING NOW</div><div class="pn">${esc(r.title||r.pname)}</div><div class="sx">Step ${Math.min(nd+1,rs.length)} of ${rs.length}${a.length>1?' · +'+(a.length-1)+' more running':''}</div>
+    ${tm?`<div class="bt${over?' over':''}" data-clock="${esc(tm.r.id)}:${tm.i}">${over?'Done':fmtT(tm.left)}</div><div class="rm">remaining · ${esc(tm.r.steps[tm.i]?.t||'')}</div>`:`<div class="bt">–:––</div><div class="rm">no timer on this step</div>`}
+    <div class="pb"><i style="width:${rs.length?nd/rs.length*100:0}%"></i></div>
+    <div class="rw"><button class="w" data-nxt="${esc(r.id)}">Next step</button>${tm?`<button class="t" data-pz="${esc(r.id)}">${tm.tm.end?'Pause':'Resume'}</button>`:''}<button class="t" data-goto="${esc(r.id)}">Open run</button></div></div>`;
+  }else run=`<div class="card gc"><div class="k">RUNNING NOW</div><div class="pn">Nothing running</div><div class="sx">Pick a protocol and press Start run.</div><div class="bt">–:––</div><div class="rm">no timer</div><div class="pb"><i style="width:0"></i></div><div class="rw"><button class="w" data-go="protocols">Choose a protocol</button></div></div>`;
+  const row=(ti,m,pill,go,am)=>`<button class="lr" data-go="${go}"><div>${ti}${m?`<div class="m">${m}</div>`:''}</div>${pill?`<span class="pill${am?' am':''}">${pill}</span>`:''}</button>`;
+  const plan=due.length?due.slice(0,5).map(({pl,it})=>{const od=taskDue(pl,it)<t;return row(esc(it.title),esc(pl.name),od?'Overdue':'Today','lab/planner',od)}).join(''):'<p class="hint">Nothing due today.</p>';
+  const al=[];
+  if(low.length)al.push(row(low.length+' low on stock',esc(low.slice(0,3).map(x=>x.name).join(', ')),'Low','lab/stock',1));
+  if(exp.length)al.push(row(exp.length+' expired or expiring','','Check','lab/stock',1));
+  if(ord.length)al.push(row(ord.length+' on the order list','','Order','lab/stock'));
+  if(free)al.push(row(free+' free freezer slots','in '+bx.length+' box'+(bx.length===1?'':'es'),'OK','lab/freezer'));
+  const lq=[...S.qruns.values()].sort((x,y)=>(y.t||0)-(x.t||0))[0];
+  const ph=S.images.size+runs().reduce((n,x)=>n+(x.photos||[]).length,0);
+  const act=a.length,dn=due.length;
+  window.__sub=new Date().toLocaleDateString('en-GB',{weekday:'long'})+' · '+act+' run'+(act===1?'':'s')+' in progress · '+dn+' task'+(dn===1?'':'s')+' due';
+  const tools=NAV.slice(1).map(([g,l])=>`<div class="gh">${g}</div><div class="tg">${l.map(([k,n])=>`<a href="#${k}">${NIC(k)}${n}</a>`).join('')}</div>`).join('');
+  return`<h2 class="hide-d" style="margin:2px 0 12px">Today</h2>
+  <div class="mg">${run}<div class="card"><h3>Today</h3>${plan}</div><div class="card"><h3>Needs attention</h3>${al.join('')||'<p class="hint">All clear.</p>'}</div></div>
+  <div class="m3 hide-m"><div class="card"><span class="k">Protocols</span><b>${S.protocols.size}</b><span class="hint">in your library</span></div><div class="card"><span class="k">Last qPCR</span><b style="font-size:20px;padding:6px 0 4px">${lq?esc(lq.name):'None yet'}</b><span class="hint">${lq?esc(when(lq.t)):'Save an analysis in qPCR'}</span></div><div class="card"><span class="k">Photos</span><b>${ph}</b><span class="hint">gels, plates, images</span></div></div>
+  <div class="hide-d">${tools}</div>`;
 }
 
 /* ---------- lab hub ---------- */
@@ -2595,6 +2680,8 @@ document.addEventListener('click',e=>{
   if(d.go){location.hash=d.go}
   else if(d.switch){curRun=d.switch;render()}
   else if(d.goto){curRun=d.goto;location.hash='running';view='running';render()}
+  else if(d.nxt){const rr=S.runs.get(d.nxt);curRun=d.nxt;const c=rr&&realSteps(rr).find(([,i])=>!rr.done?.[i]);if(c)upd(rr.id,x=>{x.done=x.done||{};x.done[c[1]]=true})}
+  else if(d.pz){const rr=S.runs.get(d.pz),tm=rr&&allTimers().find(x=>x.r.id===rr.id);if(tm)upd(rr.id,c=>{const t=c.timers[tm.i];c.timers[tm.i]=t.end?{left:Math.max(0,(t.end-Date.now())/1000),dur:t.dur}:{end:Date.now()+t.left*1000,dur:t.dur}})}
   else if(d.tick!=null&&r){upd(r.id,c=>{c.done=c.done||{};c.done[d.tick]=!c.done[d.tick]})}
   else if(d.tstart!=null&&r){const s=r.steps[d.tstart].s;upd(r.id,c=>{c.timers=c.timers||{};c.timers[d.tstart]={end:Date.now()+s*1000,dur:s}})}
   else if(d.tpause!=null&&r){upd(r.id,c=>{const t=c.timers[d.tpause];c.timers[d.tpause]={left:Math.max(0,(t.end-Date.now())/1000),dur:t.dur}})}
