@@ -138,6 +138,16 @@ textarea.seq{min-height:64px;font:14px/1.4 ui-monospace,monospace;letter-spacing
 .stk .q button.sq{min-width:44px;padding:0}
 a.ext{color:var(--blue);overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){.chip.ring{animation:fl 1s steps(2) infinite}@keyframes fl{50%{background:var(--red);color:#fff}}}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.icard{display:block;padding:0;text-align:left;font-weight:400;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card);min-height:0}
+.icard img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--line)}
+.icard>div{padding:8px 10px}
+.icard .t{font:700 14px/1.25 Archivo,sans-serif;margin-top:4px;overflow-wrap:anywhere}
+ol.tc{margin:10px 0 0;padding-left:22px;display:grid;gap:10px}
+#dlg img[data-x]{cursor:pointer}
+nav{flex-wrap:wrap}
+.aln{font:12px/1.5 ui-monospace,monospace;white-space:pre;overflow-x:auto;padding:8px;background:var(--card);border-radius:10px;border:1px solid var(--line)}.aln b{background:var(--tape);color:var(--tapeink)}
+@media(max-width:420px){nav{gap:2px}nav a{padding:0 6px;font-size:14px}.bar{gap:4px 12px}}
 </style>
 </head>
 <body>
@@ -157,14 +167,17 @@ a.ext{color:var(--blue);overflow-wrap:anywhere}
 <main id="main"><p class="hint">Loading your protocols…</p></main>
 <dialog id="dlg"></dialog>
 <input type="file" id="pf" accept="image/*" hidden>
+<input type="file" id="im-cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="im-file" accept="image/*" multiple hidden>
+<input type="file" id="bk-file" accept="application/json,.json" hidden>
 <div id="exp" hidden></div>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const S={protocols:new Map(),runs:new Map(),calcs:new Map(),boxes:new Map(),stock:new Map(),plans:new Map()};
-const COLS=['protocols','runs','calcs','boxes','stock','plans'];
+const S={protocols:new Map(),runs:new Map(),calcs:new Map(),boxes:new Map(),stock:new Map(),plans:new Map(),images:new Map(),recipes:new Map(),strains:new Map(),abs:new Map(),qruns:new Map()};
+const COLS=['protocols','runs','calcs','boxes','stock','plans','images','recipes','strains','abs','qruns'];
 let calcDraft=null,calcStale=false;
 let DB=null,mode='loading',view='running',curRun=null,openPid=null,editDraft=null,logQ='',dirty=false;
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem('lb.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('lb.'+k,JSON.stringify(v))}catch{}}};
@@ -180,6 +193,7 @@ function save(col,o){
   render();
 }
 function remove(col,id){
+  if(col==='images'){const ph=S.images.get(id)?.ph;if(ph)dropPhoto(ph)}
   if(col==='runs')for(const ph of S.runs.get(id)?.photos||[]){PH.delete(ph);if(mode==='db')DB.doc('photos/'+ph).delete().catch(()=>{});else try{localStorage.removeItem('lb.ph.'+ph)}catch{}}
   S[col].delete(id);
   if(mode==='db')DB.doc(col+'/'+id).delete().catch(e=>toast('Could not delete: '+(e?.message||e)));
@@ -411,7 +425,42 @@ const CARDS=[
 {g:'DNA',id:'lig',t:'Ligation: insert amount',h:'Insert ng = ratio × vector ng × insert bp ÷ vector bp. Check: 50 ng of a 3000 bp vector with a 1000 bp insert at 3:1 needs 50 ng insert.',
  f:[F('vng','Vector (ng)',{val:'50'}),F('vbp','Vector length (bp)'),F('ibp','Insert length (bp)'),F('r','Insert : vector molar ratio',{val:'3'})],
  run(v){need(v,'vng','vbp','ibp','r');const i=calc.insertNg(v.vng,v.vbp,v.ibp,v.r);
-  return`Insert: <b>${fmtN(i)} ng</b> (${fmtN(calc.pmol(i,v.ibp))} pmol)<br>Vector: ${fmtN(v.vng)} ng (${fmtN(calc.pmol(v.vng,v.vbp))} pmol)`}},
+  return`Insert: <b>${fmtN(i)} ng</b> (${fmtN(calc.pmol(i,v.ibp))} pmol)<br>Vector: ${fmtN(v.vng)} ng (${fmtN(calc.pmol(v.vng,v.vbp))} pmol)`}},{g:'Western blot',id:'gel',t:'SDS-PAGE gel recipe',h:'Laemmli gel from 30% acrylamide/bis (29:1). Resolving: 1.5 M Tris pH 8.8. Stacking: 1.0 M Tris pH 6.8 (5%). Check: 10 mL of 12% resolving = 4.0 mL acrylamide + 3.3 mL water.',
+ f:[F('p','Resolving gel (% acrylamide)',{val:'12'}),F('v','Resolving volume (mL)',{val:'10'}),F('sv','Stacking volume (mL)',{val:'4'})],
+ run(v){need(v,'p','v','sv');if(v.p>20)throw new Error('Use a gel percentage up to 20.');
+  const row=(n,x)=>`<tr><td>${n}</td><td class="num">${fmtN(x)} mL</td></tr>`,tem=x=>`<tr><td>TEMED (add last)</td><td class="num">${fmtN(x*1000)} µL</td></tr>`;
+  const r=v.v,a=v.p*r/30,s=v.sv,sa=5*s/30;
+  return`<b>Resolving ${fmtN(v.p)}% (${fmtN(r)} mL)</b><table class="mix"><tbody>${row('Water',r-a-r*.25-r*.01-r*.01)}${row('30% acrylamide/bis',a)}${row('1.5 M Tris pH 8.8',r*.25)}${row('10% SDS',r*.01)}${row('10% APS',r*.01)}${tem(r*.0004)}</tbody></table><b>Stacking 5% (${fmtN(s)} mL)</b><table class="mix"><tbody>${row('Water',s-sa-s*.125-s*.01-s*.01)}${row('30% acrylamide/bis',sa)}${row('1.0 M Tris pH 6.8',s*.125)}${row('10% SDS',s*.01)}${row('10% APS',s*.01)}${tem(s*.001)}</tbody></table>`}},
+{g:'Western blot',id:'load',t:'Western blot: sample loading',h:'Volumes per lane. Check: 20 µg from 2 µg/µL in a 20 µL lane with 4× buffer = 10 µL sample + 5 µL buffer + 5 µL water.',
+ f:[F('c','Sample concentration (µg/µL)'),F('m','Protein per lane (µg)',{val:'20'}),F('v','Final lane volume (µL)',{val:'20'}),F('b','Sample buffer (× concentrated)',{val:'4'})],
+ run(v){need(v,'c','m','v','b');const s=v.m/v.c,bf=v.v/v.b,w=v.v-s-bf;
+  if(w<-1e-9)throw new Error('Sample is too dilute: protein plus buffer do not fit in '+fmtN(v.v)+' µL. Raise the lane volume or concentrate the sample.');
+  return`Sample: <b>${fmtN(s)} µL</b><br>Sample buffer (${fmtN(v.b)}×): <b>${fmtN(bf)} µL</b><br>Water: <b>${fmtN(Math.max(0,w))} µL</b><br>Total: ${fmtN(v.v)} µL (${fmtN(v.m)} µg per lane)`}},
+{g:'Cloning',id:'gib',t:'Gibson / NEBuilder assembly',h:'NEB: for 2–3 fragments use a 2-fold molar excess of each insert over the vector and keep the total at 0.03–0.2 pmol (for 4–6 fragments: 1:1, total 0.2–0.5 pmol). Check: 50 ng of a 5000 bp vector with a 1000 bp insert at 2:1 = 0.0152 pmol vector, 20 ng insert.',
+ f:[F('vng','Vector (ng)',{val:'50'}),F('vbp','Vector length (bp)'),F('ibp','Insert length (bp)'),F('r','Insert : vector molar ratio',{val:'2'}),F('ic','Insert concentration (ng/µL, optional)')],
+ run(v){need(v,'vng','vbp','ibp','r');const i=calc.insertNg(v.vng,v.vbp,v.ibp,v.r),tp=calc.pmol(v.vng,v.vbp)+calc.pmol(i,v.ibp);
+  return`Insert: <b>${fmtN(i)} ng</b> (${fmtN(calc.pmol(i,v.ibp))} pmol)${v.ic>0?` = <b>${fmtN(i/v.ic)} µL</b>`:''}<br>Vector: ${fmtN(v.vng)} ng (${fmtN(calc.pmol(v.vng,v.vbp))} pmol)<br>Total DNA: ${fmtN(tp)} pmol${tp<0.03?' <span class="tag mid">below 0.03 pmol: low efficiency</span>':tp>0.2?' <span class="tag mid">above 0.2 pmol: too much DNA</span>':''}`}},
+{g:'Cloning',id:'dig',t:'Restriction digest setup',h:'1 µL of enzyme (10 U) per 1 µg DNA in 1 h. Enzymes should stay under 10% of the volume (glycerol causes star activity). Check: 1 µg at 100 ng/µL, 1 enzyme, 50 µL = 10 µL DNA + 5 µL buffer + 1 µL enzyme + 34 µL water.',
+ f:[F('d','DNA (µg)',{val:'1'}),F('c','DNA concentration (ng/µL)'),F('n','Number of enzymes',{val:'1'}),F('v','Total volume (µL)',{val:'50'}),F('e','Enzyme per µg DNA (µL)',{val:'1'})],
+ run(v){need(v,'d','c','n','v','e');const dv=v.d*1000/v.c,bf=v.v/10,ev=Math.max(1,v.d*v.e),et=ev*v.n,w=v.v-dv-bf-et;
+  if(w<-1e-9)throw new Error('Does not fit in '+fmtN(v.v)+' µL. Raise the total volume or use more concentrated DNA.');
+  return`DNA: <b>${fmtN(dv)} µL</b><br>10× buffer: <b>${fmtN(bf)} µL</b><br>Enzyme${v.n>1?'s':''}: <b>${fmtN(ev)} µL</b> each${v.n>1?` (${fmtN(et)} µL total)`:''}<br>Water: <b>${fmtN(Math.max(0,w))} µL</b><br>Total: ${fmtN(v.v)} µL${et>v.v*.1+1e-9?'<br><span class="tag mid">Enzymes above 10% of the volume: raise the total volume.</span>':''}${v.n>1?'<br><span class="hint">Pick one buffer that works for all enzymes (check the supplier\'s compatibility chart).</span>':''}`}},
+{g:'Cell culture',id:'cnt',t:'Cell count (hemocytometer)',h:'Cells/mL = live cells ÷ squares × dilution factor × 10,000. Trypan blue 1:1 is a dilution factor of 2. Check: 200 live cells in 4 squares, factor 2 = 1.0 × 10^6 cells/mL.',
+ f:[F('l','Live cells counted (all squares)'),F('d','Dead (blue) cells counted, optional'),F('sq','Large squares counted',{val:'4'}),F('df','Dilution factor',{val:'2'})],
+ run(v){need(v,'l','sq','df');const c=v.l/v.sq*v.df*1e4,dd=v.d>0?v.d:0;
+  return`Live cells: <b>${fmtN(c)} cells/mL</b>${dd?`<br>Viability: <b>${fmtN(v.l/(v.l+dd)*100)}%</b>${v.l/(v.l+dd)<0.9?' <span class="tag mid">below 90%: poor culture health</span>':''}`:''}${v.l/v.sq<25||v.l/v.sq>75?'<br><span class="hint">Aim for 25–75 cells per square for an accurate count.</span>':''}`}},
+{g:'Cell culture',id:'seed',t:'Cell seeding',h:'Volume of cell suspension per well and medium to add. Check: 1 × 10^6 cells/mL, 2 × 10^5 cells per well, 6 wells, 2 mL per well = 1.2 mL suspension + 10.8 mL medium.',
+ f:[F('c','Cell concentration (cells/mL)'),F('n','Cells per well'),F('w','Number of wells',{val:'6'}),F('v','Medium per well (mL)',{val:'2'})],
+ run(v){need(v,'c','n','w','v');const tot=v.v*v.w,sus=v.n*v.w/v.c;
+  if(sus>tot+1e-9)throw new Error('The suspension alone ('+fmtN(sus)+' mL) is more than the total volume. Concentrate the cells or use more medium per well.');
+  return`Cell suspension: <b>${fmtN(sus)} mL</b><br>Fresh medium: <b>${fmtN(tot-sus)} mL</b><br>Total: ${fmtN(tot)} mL (${fmtN(v.v)} mL per well)<br><span class="hint">Make 10% extra for pipetting loss.</span>`}},
+{g:'DNA',id:'nd',t:'Nucleic acid purity (NanoDrop)',h:'Concentration = A260 × factor × dilution. Factor 50 for dsDNA, 40 for RNA. Check: A260 0.5 for DNA = 25 ng/µL.',
+ f:[F('a260','A260'),F('a280','A280'),F('a230','A230, optional'),F('f','Factor (50 DNA, 40 RNA)',{val:'50'}),F('d','Dilution factor',{val:'1'})],
+ run(v){need(v,'a260','a280','f','d');const r=v.a260/v.a280,rna=v.f<=40,t=rna?2.0:1.8;let m=[];
+  m.push(`Concentration: <b>${fmtN(v.a260*v.f*v.d)} ng/µL</b>`);
+  m.push(`260/280: <b>${fmtN(r)}</b> (pure ${rna?'RNA ≈ 2.0':'DNA ≈ 1.8'})${r<t-0.2?' <span class="tag mid">low: protein or phenol carry-over</span>':r>t+0.3?' <span class="tag mid">high: check for RNA in a DNA prep, or a blank error</span>':' <span class="tag grp">good</span>'}`);
+  if(v.a230>0){const q=v.a260/v.a230;m.push(`260/230: <b>${fmtN(q)}</b> (expected 2.0–2.2)${q<1.8?' <span class="tag mid">low: guanidine, phenol, EDTA or carbohydrate carry-over. Re-wash the column or re-precipitate.</span>':' <span class="tag grp">good</span>'}`)}
+  return m.join('<br>')+(v.a260<0.1?'<br><span class="hint">A260 below 0.1 is unreliable: ratios may be off.</span>':'')}},
 ];
 /* ---------- custom calculators ---------- */
 /*FORMULA-START*/
@@ -467,7 +516,7 @@ function vCalcEdit(){
 }
 function vCalc(){
   const groups=[...new Set(CARDS.map(c=>c.g))];
-  return`<div id="calc-root"><div class="row"><h2 style="margin-right:auto">Calculation</h2><button class="pri" data-newcalc="1">New calculator</button></div><p class="hint">Results appear as you type. Always double-check before you pipette.</p>${myCalcs().length?`<div class="sec">My calculators</div>`+myCalcs().map(c=>calcCard(custDef(c),c.id)).join(''):`<p class="hint">Need your own formula? Press New calculator, like adding a protocol.</p>`}`+groups.map(g=>`<div class="sec">${esc(g)}</div>`+CARDS.filter(c=>c.g===g).map(c=>calcCard({...c,h:c.h,f:c.f},null)).join('')).join('')+`</div>`;
+  return`<div id="calc-root"><div class="row"><h2 style="margin-right:auto">Calculation</h2><button class="pri" data-newcalc="1">New calculator</button></div><p class="hint">Results appear as you type. Always double-check before you pipette.</p>${vSolutions()}${myCalcs().length?`<div class="sec">My calculators</div>`+myCalcs().map(c=>calcCard(custDef(c),c.id)).join(''):`<p class="hint">Need your own formula? Press New calculator, like adding a protocol.</p>`}`+groups.map(g=>`<div class="sec">${esc(g)}</div>`+CARDS.filter(c=>c.g===g).map(c=>calcCard({...c,h:c.h,f:c.f},null)).join('')).join('')+`</div>`;
 }
 function runCalc(card){
   const cid=card.dataset.calc,def=cid.startsWith('u:')?(S.calcs.get(cid.slice(2))&&custDef(S.calcs.get(cid.slice(2)))):CARDS.find(c=>c.id===cid);if(!def)return;const out=card.querySelector('.out'),v={};
@@ -587,8 +636,8 @@ function logItem(r){
   const st=realSteps(r),nd=st.filter(([,i])=>r.done?.[i]).length,dur=r.ended&&r.started?(r.ended-r.started)/1000:0;
   const oc={worked:['ok','Worked'],partly:['mid','Partly'],failed:['bad','Failed']}[r.outcome];
   return`<details class="log"><summary><div style="flex:1"><div style="font:700 17px Archivo,sans-serif">${esc(r.title||r.pname)}</div><div class="hint">${esc(when(r.started))}${r.title?' · '+esc(r.pname):''}${r.pver?' · v'+r.pver:''}</div></div>${oc?`<span class="tag ${oc[0]}">${oc[1]}</span>`:''}</summary>
-  <div class="body"><p class="hint" style="margin:0">${nd}/${st.length} steps done${dur?' · took '+esc(fmtD(Math.round(dur/60)*60)||'under a minute'):''}</p>${runDetails(r)}${r.notes?`<pre class="plain">${esc(r.notes)}</pre>`:'<p class="hint">No notes.</p>'}${thumbs(r)}${aiHtml(r)}
-  <div class="row"><button data-lnote="${esc(r.id)}">Edit notes</button><button data-photo="${esc(r.id)}">Add photo</button><button data-export="${esc(r.id)}">Export</button><button data-ask="${esc(r.id)}">Ask assistant</button><button data-rerun="${esc(r.pid)}">Run again</button><button class="ghost" data-ldel="${esc(r.id)}" style="color:var(--red)">Delete</button></div></div></details>`;
+  <div class="body"><p class="hint" style="margin:0">${nd}/${st.length} steps done${dur?' · took '+esc(fmtD(Math.round(dur/60)*60)||'under a minute'):''}</p>${runDetails(r)}${r.notes?`<pre class="plain">${esc(r.notes)}</pre>`:'<p class="hint">No notes.</p>'}${thumbs(r)}${linkedImgs(r)}${aiHtml(r)}
+  <div class="row"><button data-lnote="${esc(r.id)}">Edit notes</button><button data-photo="${esc(r.id)}">Add photo</button>${r.outcome&&r.outcome!=='worked'?`<button data-x="trrun:${esc(r.id)}">Troubleshoot</button>`:''}<button data-export="${esc(r.id)}">Export</button><button data-ask="${esc(r.id)}">${AIB}</button><button data-rerun="${esc(r.pid)}">Run again</button><button class="ghost" data-ldel="${esc(r.id)}" style="color:var(--red)">Delete</button></div></div></details>`;
 }
 function mdCell(s){return String(s??'').replace(/\|/g,'\\|').replace(/\n/g,' ')}
 function runModel(r){
@@ -625,12 +674,12 @@ function exportRun(id){
   ${r.dev?`<h3>Deviations from the protocol</h3><pre class="plain">${esc(r.dev)}</pre>`:''}
   ${r.notes?`<h3>Result and notes</h3><pre class="plain">${esc(r.notes)}</pre>`:''}
   ${r.ai?`<h3>Assistant notes (AI-generated, not verified)</h3><pre class="plain">${esc(r.ai.text)}</pre>`:''}
-  ${(r.photos||[]).length?`<h3>Photos</h3><div>${r.photos.map(p=>`<img data-ph="${esc(p)}" alt="Run photo">`).join('')}</div>`:''}
+  ${runPhotoIds(r).length?`<h3>Photos</h3><div>${runPhotoIds(r).map(p=>`<img data-ph="${esc(p)}" alt="Run photo">`).join('')}</div>`:''}
   <details class="noprint" style="margin-top:20px"><summary>Markdown text</summary><textarea readonly id="mdbox">${esc(mdRun(r))}</textarea></details></div>`;
   const e=$('#exp');e.innerHTML=html;e.hidden=false;e.scrollTop=0;hydratePhotos();
 }
 function vLog(){
-  return`<div class="row"><h2 style="margin-right:auto">Experiment log</h2><button data-aigen="1">Ask assistant</button><button data-copylog="1">Copy as text</button></div>
+  return`<div class="row"><h2 style="margin-right:auto">Experiment log</h2><button data-aigen="1">${AIB}</button><button data-copylog="1">Copy as text</button></div>
   <label for="q" class="hint" style="font-weight:500">Search runs, samples and notes</label><input id="q" type="search" value="${esc(logQ)}" placeholder="e.g. miniprep, pUC19, lot number, failed">
   <div id="loglist" class="list"></div>`;
 }
@@ -638,6 +687,7 @@ function logRuns(){const q=logQ.trim().toLowerCase();return runs().filter(r=>r.s
 function drawLog(){const l=$('#loglist');if(!l)return;const f=logRuns();l.innerHTML=f.length?f.map(logItem).join(''):`<div class="empty">${logQ?'No runs match.':'Finished runs land here, with their notes and outcome.'}</div>`}
 
 /* ---------- assistant ---------- */
+const AIB=window.claude?.use?'Ask assistant':'Copy question';
 let SM,aiCtl=null,aiRid=null,aiBusy=false;const GEN={chat:[]};
 const smp=async()=>{if(SM===undefined){try{SM=(await window.claude?.use?.('sample'))||null}catch{SM=null}}return SM};
 const aiErr=c=>({not_granted:'Claude access was not allowed for this page.',sampling_disabled:'Claude is not available for your account.',rate_limited:'Too many requests, or your usage limit is reached. Try again later.',session_expired:'Please sign in again.',refused:'Claude declined this request.',empty_completion:'No answer came back. Try rephrasing.',upstream_error:'Connection problem. Try again.',prompt_too_large:'Too much text to send.',image_rejected:'A photo could not be sent.'}[c]||'The assistant could not answer.');
@@ -672,7 +722,7 @@ function aiHtml(r){
   return`<details style="margin-top:8px"><summary class="hint" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Assistant notes (AI-generated, not verified)</summary>${r.ai?`<pre class="plain">${esc(r.ai.text)}</pre>`:''}${(r.chat||[]).map(c=>`<p class="hint" style="margin:10px 0 0">Q: ${esc(c.q)}</p><pre class="plain">${esc(c.a)}</pre>`).join('')}</details>`;
 }
 async function openAssistant(rid){
-  if(!await smp()){toast('The AI assistant only works inside Claude, not on this website');return}
+  if(!await smp()){copyQuestion(rid);return}
   aiRid=rid;const r=rid?S.runs.get(rid):null;if(rid&&!r)return;
   const T=r||GEN,bub=(q,a)=>`<div class="card" style="margin:8px 0"><div class="hint">${esc(q)}</div><pre class="plain">${esc(a)}</pre></div>`;
   const lang=LS.get('lang','en');
@@ -1261,6 +1311,1121 @@ ${up.length?up.join('\n'):'none planned in the app'}`;
   finally{smBusy=false;smCtl=null}
 }
 labReg('summary','Summary',vSummary,null,false);
+
+/* ---------- images tab ---------- */
+const IMK=['Gel','Western blot','Microscope','Other'];
+let imQ='',imF='all';
+const imgs=()=>[...S.images.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.t||0)-(a.t||0));
+const runLabel=id=>{const r=id&&S.runs.get(id);return r?(r.title||r.pname)+' · '+when(r.started):''};
+const runPhotoIds=r=>[...(r.photos||[]),...imgs().filter(x=>x.runId===r.id).map(x=>x.ph)];
+function dropPhoto(id){PH.delete(id);if(mode==='db')DB.doc('photos/'+id).delete().catch(()=>{});else try{localStorage.removeItem('lb.ph.'+id)}catch{}}
+async function packImage(file){
+  let d;
+  for(const[m,q]of[[1600,.82],[1400,.74],[1200,.66],[1000,.6]]){d=await shrink(file,m,q);if(d.length<650000)break}
+  if(d.length>=900000)throw new Error('the image is still too large after resizing');
+  return d;
+}
+async function addImages(files){
+  const list=files.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
+  if(!list.length){toast('That is not an image file');return}
+  const kind=LS.get('imkind','Gel');let last=null,ok=0;
+  for(const f of list){
+    try{
+      const[d,th]=await Promise.all([packImage(f),shrink(f,240,.7)]),ph=uid(),id=uid();
+      if(mode==='db')await DB.doc('photos/'+ph).set({d,img:id,t:Date.now()});
+      else{try{localStorage.setItem('lb.ph.'+ph,JSON.stringify(d))}catch{throw new Error('browser storage is full')}}
+      PH.set(ph,d);
+      save('images',{id,ph,th,kind,date:f.lastModified?ymd(new Date(f.lastModified)):todayStr(),exp:'',samples:'',notes:'',runId:'',t:Date.now(),updated:Date.now()});
+      last=id;ok++;
+    }catch(e){toast(e?.code==='quota_exceeded'?'Storage is full: image not saved.':'Image not saved: '+(e?.message||e))}
+  }
+  if(ok===1)imgEdit(last);else if(ok>1)toast(ok+' images added. Tap one to add its details.');
+}
+function imGridHtml(){
+  const q=imQ.trim().toLowerCase();
+  const l=imgs().filter(x=>(imF==='all'||x.kind===imF)&&(!q||[x.kind,x.date,x.exp,x.samples,x.notes,runLabel(x.runId)].join(' ').toLowerCase().includes(q)));
+  return l.length?`<div class="igrid">${l.map(x=>`<button class="icard" data-x="imopen:${esc(x.id)}"><img src="${esc(x.th||'')}" alt="${esc(x.kind)}"><div><span class="tag">${esc(x.kind)}</span> <span class="hint">${esc(x.date)}</span><div class="t">${esc(x.exp||'No experiment yet')}</div><div class="hint">${esc((x.samples||'').slice(0,60))}</div>${x.runId&&S.runs.get(x.runId)?'<span class="tag grp">Linked to a run</span>':''}</div></button>`).join('')}</div>`:`<div class="empty">${S.images.size?'No images match.':'No images yet. Take a photo or choose files above.'}</div>`;
+}
+function vImages(){
+  const cnt=k=>k==='all'?S.images.size:imgs().filter(x=>x.kind===k).length,kind=LS.get('imkind','Gel');
+  return`<h2>Images</h2><p class="hint">Photos of gels, western blots and microscope images. They are resized on this device, saved with your other data, and can be linked to a run.</p>
+  <div id="im-drop" class="card"><label for="im-k" style="margin-top:0">New images are</label><select id="im-k">${IMK.map(k=>`<option${k===kind?' selected':''}>${k}</option>`).join('')}</select>
+  <div class="row" style="margin-top:10px"><button class="tape" data-x="imcam:">Take photo</button><button data-x="imfile:">Choose images</button></div>
+  <p class="hint" style="margin:8px 0 0">On a computer you can also drag images onto this box, or paste a screenshot with Ctrl/Cmd+V.</p></div>
+  <div class="pills">${['all',...IMK].map(k=>`<button data-x="imf:${k}"${imF===k?' class="on"':''}>${k==='all'?'All':k} (${cnt(k)})</button>`).join('')}</div>
+  <input id="im-q" type="search" value="${esc(imQ)}" placeholder="Search experiment, samples, notes" aria-label="Search images">
+  <div id="im-grid">${imGridHtml()}</div>${syncNote()}`;
+}
+function imgDetail(id){
+  const im=S.images.get(id);if(!im)return;
+  const rows=[['Type',im.kind],['Date',im.date],['Experiment',im.exp],['Samples',im.samples],['Run',runLabel(im.runId)],['Notes',im.notes]].filter(r=>r[1]);
+  dialog(`<img id="im-big" src="${esc(im.th||'')}" alt="${esc(im.kind)}" style="width:100%;border-radius:10px;background:var(--card)">
+  <table class="mix"><tbody>${rows.map(([k,v])=>`<tr><td>${k}</td><td style="white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</tbody></table>
+  <div class="row" style="margin-top:14px"><button data-x="imedit:${esc(id)}">Edit details</button><button data-x="imsave:${esc(id)}">Save to device</button><button class="ghost" style="color:var(--red)" data-x="imdel:${esc(id)}">Delete</button><button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+  getPhoto(im.ph).then(d=>{const e=$('#im-big');if(e&&d)e.src=d;else if(e&&!d)e.alt='Full-size image not available'});
+}
+function imgEdit(id){
+  const im=S.images.get(id);if(!im)return;
+  const rs=runs().sort((a,b)=>(b.started||0)-(a.started||0)).slice(0,80);
+  const names=[...new Set([...protos().map(p=>p.name),...rs.map(r=>r.title).filter(Boolean)])];
+  dialog(`<h3>Image details</h3><form><label for="ie-k">Type</label><select id="ie-k">${IMK.map(k=>`<option${k===im.kind?' selected':''}>${k}</option>`).join('')}</select>
+  <label for="ie-d">Date</label><input id="ie-d" type="date" value="${esc(im.date)}">
+  <label for="ie-r">Linked run (optional)</label><select id="ie-r"><option value="">Not linked</option>${rs.map(r=>`<option value="${esc(r.id)}"${r.id===im.runId?' selected':''}>${esc(runLabel(r.id))}</option>`).join('')}</select>
+  <label for="ie-e">Experiment</label><input id="ie-e" list="ie-el" value="${esc(im.exp)}" placeholder="e.g. Colony PCR of pUC19 clones"><datalist id="ie-el">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <label for="ie-s">Sample names or lane labels</label><input id="ie-s" value="${esc(im.samples)}" placeholder="e.g. 1 ladder, 2 clone 1, 3 clone 2, 4 no-template">
+  <label for="ie-n">Notes</label><textarea id="ie-n" placeholder="e.g. 1% agarose, 100 V, 40 min, ethidium-free stain">${esc(im.notes)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Later</button></div></form>`,f=>{
+    const g=i=>f.querySelector(i).value.trim();
+    upd2('images',id,c=>{Object.assign(c,{kind:g('#ie-k'),date:g('#ie-d')||todayStr(),runId:g('#ie-r'),exp:g('#ie-e'),samples:g('#ie-s'),notes:g('#ie-n')})});
+  });
+}
+function linkedImgs(r){
+  const L=imgs().filter(x=>x.runId===r.id);
+  return L.length?`<div class="sec" style="margin:8px 0 0">Images tab</div><div class="thumbs">${L.map(x=>`<img src="${esc(x.th||'')}" data-x="imopen:${esc(x.id)}" alt="${esc(x.kind)}">`).join('')}</div>`:'';
+}
+async function saveImg(id){
+  const im=S.images.get(id),d=im&&await getPhoto(im.ph);if(!d){toast('Image not available');return}
+  const a=document.createElement('a');a.href=d;a.download=(im.kind+'-'+(im.date||'image')).replace(/\s+/g,'-')+'.jpg';document.body.append(a);a.click();a.remove();
+  toast('If nothing downloads, open the image and press and hold it to save.');
+}
+labReg('images','Images',vImages,null,false);
+document.addEventListener('dragover',e=>{if(e.target.closest?.('#im-drop'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(!e.target.closest?.('#im-drop'))return;e.preventDefault();addImages([...(e.dataTransfer?.files||[])])});
+document.addEventListener('paste',e=>{
+  if(view!=='lab'||labTab!=='images'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')||$('#dlg').open)return;
+  const f=[...(e.clipboardData?.files||[])];if(f.length){e.preventDefault();addImages(f)}
+});
+
+/* ---------- solution recipes ---------- */
+/* Amounts are per 1 L of the stated strength. v:1 = checked against the published source named in src, v:0 = molecular-weight arithmetic or common practice, not checked against a source. */
+const DREC=[
+{id:'tae50',name:'TAE',x:50,v:1,al:['TAE buffer','Tris-acetate-EDTA'],c:[['Tris base',242,'g'],['Glacial acetic acid',57.1,'mL'],['0.5 M EDTA pH 8.0',100,'mL']],note:'Dissolve the Tris in about 800 mL water, add the acetic acid and the EDTA, then make up to 1 L. 1× is 40 mM Tris-acetate and 1 mM EDTA. Do not adjust the pH (about 8.3).',src:'Cold Spring Harbor Protocols, TAE buffer (50×), 2006'},
+{id:'tbe10',name:'TBE',x:10,v:1,al:['TBE buffer','Tris-borate-EDTA'],c:[['Tris base',108,'g'],['Boric acid',55,'g'],['0.5 M EDTA pH 8.0',40,'mL']],note:'Dissolve in about 800 mL water, make up to 1 L. 1× is 89 mM Tris-borate and 2 mM EDTA, pH about 8.3. A concentrated stock can form a precipitate on storage: keep at room temperature and filter (0.22 µm).',src:'Bio-Rad Bulletin 6205; OpenWetware TBE (twice the CSH 5× recipe)'},
+{id:'tbe5',name:'TBE',x:5,v:1,al:['TBE buffer','Tris-borate-EDTA'],c:[['Tris base',54,'g'],['Boric acid',27.5,'g'],['0.5 M EDTA pH 8.0',20,'mL']],note:'Dissolve in about 800 mL water, make up to 1 L. The stock should be near pH 8.3. 0.5× working solution is 45 mM Tris-borate and 1 mM EDTA. Filtering (0.22 µm) delays precipitate formation.',src:'Cold Spring Harbor Protocols, TBE (5×), 2006'},
+{id:'pbs10',name:'PBS',x:10,v:1,al:['PBS buffer','Phosphate buffered saline'],c:[['NaCl',80,'g'],['KCl',2,'g'],['Na2HPO4 (anhydrous)',14.4,'g'],['KH2PO4',2.4,'g']],note:'Dissolve in about 800 mL water, adjust to pH 7.4 (7.2 if you need it) with HCl, make up to 1 L. 1× is 137 mM NaCl, 2.7 mM KCl, 10 mM Na2HPO4, 1.8 mM KH2PO4. Check the pH again after diluting to 1×. For hydrated Na2HPO4 weigh more: about 18.0 g (2 H2O) or 27.2 g (7 H2O), calculated from the molecular weights.',src:'Cold Spring Harbor Protocols, PBS (10×)'},
+{id:'te1',name:'TE',x:1,v:1,al:['TE buffer','Tris-EDTA'],c:[['1 M Tris-HCl pH 8.0',10,'mL'],['0.5 M EDTA pH 8.0',2,'mL']],note:'10 mM Tris-HCl and 1 mM EDTA, pH 8.0. Mix with about 900 mL water, make up to 1 L. Sterilise by autoclaving or filtering. EDTA binds Mg²⁺, so use TE carefully for PCR or enzymatic reactions.',src:'Cold Spring Harbor Protocols; PMC protocol tables'},
+{id:'run10',name:'SDS-PAGE running buffer',x:10,v:1,al:['SDS running buffer','running buffer','Tris-glycine SDS','Laemmli running buffer','SDS-PAGE buffer'],c:[['Tris base',30.3,'g'],['Glycine',144,'g'],['SDS',10,'g']],note:'Dissolve in about 800 mL water, make up to 1 L. 1× is 25 mM Tris, 192 mM glycine, 0.1% SDS, pH about 8.3. Do not adjust the pH. If SDS crystallises in the cold, warm the bottle.',src:'Bio-Rad and Thermo Fisher Tris-glycine-SDS formulations; Bridges Lab (U Michigan)'},
+{id:'tow10',name:'Transfer buffer (Towbin)',x:10,v:1,al:['Transfer buffer','Towbin','Towbin buffer','Western transfer buffer'],c:[['Tris base',30.3,'g'],['Glycine',144,'g']],f:[['Methanol',20]],note:'Make the 10× stock without methanol. For 1× add methanol to 20% of the final volume (the classic Towbin formulation; 10% is also common). 1× is 25 mM Tris, 192 mM glycine, pH about 8.3, do not adjust. Some labs add 0.01 to 0.1% SDS for large proteins.',src:'Towbin formulation as given by Thermo Fisher western blot recipes and Rasi Lab 10× Towbin buffer'},
+{id:'tbs10',name:'TBS',x:10,v:1,al:['TBS buffer','Tris-buffered saline','Tris buffered saline'],c:[['Tris base',24.2,'g'],['NaCl',80,'g']],note:'Dissolve in about 800 mL water, adjust to pH 7.6 with HCl, make up to 1 L. 1× is about 20 mM Tris and 137 mM NaCl.',src:'Cold Spring Harbor Protocols, TBS (10×)'},
+{id:'tbst10',name:'TBST',x:10,v:0,al:['TBS-T','TBS Tween','TBS with Tween'],c:[['Tris base',24.2,'g'],['NaCl',80,'g']],f:[['Tween-20',0.1]],note:'TBS 10× stock; add Tween-20 only to the 1× solution (0.05 to 0.1% is typical). Tween-20 is viscous: cut the pipette tip or use a 10% stock. The TBS part is checked, the Tween percentage is common practice.',src:'TBS part: Cold Spring Harbor Protocols'},
+{id:'pbst10',name:'PBST',x:10,v:0,al:['PBS-T','PBS Tween','PBS with Tween'],c:[['NaCl',80,'g'],['KCl',2,'g'],['Na2HPO4 (anhydrous)',14.4,'g'],['KH2PO4',2.4,'g']],f:[['Tween-20',0.1]],note:'PBS 10× stock; add Tween-20 only to the 1× solution (0.05 to 0.1% is typical). Adjust the pH of the 1× solution to 7.4. The PBS part is checked, the Tween percentage is common practice.',src:'PBS part: Cold Spring Harbor Protocols'},
+{id:'lb',name:'LB',x:1,v:1,al:['LB broth','LB medium','Luria broth','Lysogeny broth','LB Miller'],c:[['Tryptone',10,'g'],['Yeast extract',5,'g'],['NaCl',10,'g']],note:'Miller formulation (10 g/L NaCl). Dissolve in about 900 mL water, make up to 1 L, autoclave 20 min at 121 °C (15 psi), liquid cycle. Different "LB" formulations vary in NaCl: check what your lab uses.',src:'Miller 1992 as given in the Barrick Lab media recipes; CSH Protocols'},
+{id:'lbl',name:'LB Lennox',x:1,v:1,al:['LB low salt','Lennox'],c:[['Tryptone',10,'g'],['Yeast extract',5,'g'],['NaCl',5,'g']],note:'Lennox formulation (5 g/L NaCl). Dissolve, make up to 1 L, autoclave 20 min at 121 °C, liquid cycle.',src:'Cold Spring Harbor Protocols, LB (Lennox)'},
+{id:'lbagar',name:'LB agar',x:1,v:1,al:['LB plates','LB agar plates','LB Miller agar'],c:[['Tryptone',10,'g'],['Yeast extract',5,'g'],['NaCl',10,'g'],['Agar',15,'g']],note:'Miller LB with 15 g/L agar. Make up to 1 L, autoclave, cool to about 50 to 55 °C before adding antibiotic, then pour. Some suppliers use 12 g/L agar.',src:'PMC Miller LB agar table; Thermo Fisher LB agar (12 g/L agar, Lennox)'},
+{id:'tris8',name:'1 M Tris-HCl pH 8.0',x:1,v:0,al:['Tris-HCl 1 M pH 8','Tris pH 8'],c:[['Tris base',121.1,'g'],['Concentrated HCl (about 42 mL, titrate to pH 8.0)',42,'mL']],note:'Dissolve the Tris in about 800 mL water, adjust to pH 8.0 with concentrated HCl while measuring, make up to 1 L. The HCl volume is approximate (it depends on temperature and the acid): follow the pH meter, not the number. Let the solution cool to room temperature before the final pH adjustment.',src:'Tris amount from its molecular weight (121.14 g/mol); HCl volume from common practice'},
+{id:'edta05',name:'0.5 M EDTA pH 8.0',x:1,v:0,al:['EDTA 0.5 M','EDTA pH 8'],c:[['Na2EDTA·2H2O',186.1,'g'],['NaOH pellets (about 20 g, to reach pH 8.0)',20,'g']],note:'Add the EDTA to about 800 mL water with stirring. It only dissolves when the pH is close to 8.0: add NaOH gradually (pellets or a concentrated solution) until it dissolves and the pH is 8.0, then make up to 1 L. The NaOH amount is approximate: follow the pH meter.',src:'EDTA amount from its molecular weight (372.24 g/mol for the dihydrate); NaOH amount from common practice'},
+{id:'sds10',name:'10% SDS',x:1,v:0,al:['SDS 10%','SDS stock'],c:[['SDS',100,'g']],note:'10% (w/v). Wear a dust mask when weighing SDS powder. Dissolve in about 900 mL water, heating to about 68 °C helps, make up to 1 L. Do not autoclave; do not cool in a fridge (it crystallises).',src:'Common practice (100 g per litre); not checked against a published source'},
+{id:'nacl5',name:'5 M NaCl',x:1,v:0,al:['NaCl 5 M','Sodium chloride 5 M'],c:[['NaCl',292.2,'g']],note:'Dissolve in about 800 mL water, make up to 1 L, autoclave.',src:'Amount from the molecular weight of NaCl (58.44 g/mol)'},
+{id:'naoac3',name:'3 M sodium acetate pH 5.2',x:1,v:1,al:['sodium acetate','NaOAc','NaOAc pH 5.2'],c:[['Sodium acetate trihydrate',408.3,'g'],['Glacial acetic acid (to pH 5.2)',0,'mL']],note:'Dissolve the sodium acetate trihydrate in about 800 mL water, adjust to pH 5.2 with glacial acetic acid while measuring, make up to 1 L. For anhydrous sodium acetate use 246.1 g.',src:'Cold Spring Harbor Protocols, sodium acetate (3 M, pH 5.2)'}
+];
+/* Typical uses: general lab practice, not tied to one source. */
+const USE={tae50:'Agarose gels for DNA and PCR products, digest checks. Preferred for large fragments (above about 10 kb) and for gel extraction before cloning (borate in TBE can inhibit enzymes). Runs faster, buffers less: change it for long runs.',
+tbe10:'Agarose gels for small fragments (sharper bands, long runs, higher voltage) and polyacrylamide gels for DNA/RNA (native or urea). Borate can inhibit ligase and other enzymes: avoid for gel extraction before cloning.',
+tbe5:'Agarose gels for small fragments (sharper bands, long runs) and polyacrylamide gels for DNA/RNA (native or urea), at 0.5× to 1×. Borate can inhibit ligase and other enzymes: avoid for gel extraction before cloning.',
+pbs10:'Washing cells, cell culture, dissolving or diluting antibodies and proteins, immunofluorescence, ELISA, flow cytometry. Use as 1×.',
+te1:'Storing plasmids, primers and genomic DNA, resuspending DNA after a miniprep or ethanol precipitation. EDTA chelates Mg²⁺: for PCR or digests use a small volume or water.',
+run10:'SDS-PAGE (Laemmli) protein gels: running buffer at 1× in the tank.',
+tow10:'Western blot: wet or semi-dry transfer of proteins from the gel to a membrane. Add methanol (20%) when you dilute to 1×.',
+tbs10:'Western blot washes and blocking diluent. Preferred over PBS for phospho-specific antibodies and alkaline-phosphatase detection.',
+tbst10:'Western blot washing steps and antibody dilution (TBS with Tween-20).',
+pbst10:'Immunofluorescence, ELISA and some western washes (PBS with Tween-20). Avoid for phospho-specific antibodies or alkaline-phosphatase detection.',
+lb:'Growing E. coli: overnight cultures, miniprep or midiprep cultures, transformation recovery.',
+lbl:'Growing E. coli when a lower salt concentration is wanted (some antibiotics, for example zeocin, work better at low salt).',
+lbagar:'Plates for transformation, colony selection with antibiotics, streaking, colony PCR.',
+tris8:'Component of lysis buffers, TE, DNA extraction and wash buffers. Dilute to 10 to 50 mM.',
+edta05:'Component of TAE, TBE and TE. Also in lysis and DNA extraction buffers to inhibit nucleases.',
+sds10:'SDS-PAGE (gel and sample buffer), lysis buffers, DNA extraction.',
+nacl5:'Salt for lysis and wash buffers, protein purification, and for making other buffers.',
+naoac3:'Ethanol precipitation of DNA and RNA: add 1/10 volume, then 2 to 2.5 volumes of ethanol.'};
+/* Which solution for which experiment: [experiment, hint, recipe ids] */
+const EXPS=[['Agarose gel (PCR check, digest)','TAE or TBE at 1×. TAE: large fragments, gel extraction and cloning. TBE: small fragments, sharper bands, long runs.',['tae50','tbe10','tbe5']],
+['Polyacrylamide gel, DNA or RNA','TBE (0.5× to 1×).',['tbe10','tbe5']],
+['PCR or digest: storing or diluting DNA','TE or water. EDTA in TE can inhibit the reaction, so use little or water.',['te1']],
+['SDS-PAGE','Running buffer at 1×. 10% SDS for the gel and sample buffer.',['run10','sds10']],
+['Western blot','Transfer buffer for the transfer. TBST or PBST for blocking and washing; TBS is better for phospho-antibodies.',['tow10','tbs10','tbst10','pbst10']],
+['Cell culture, immunofluorescence, ELISA','PBS (1×) for washing and dilution, PBST when a detergent is needed.',['pbs10','pbst10']],
+['Growing bacteria, transformation, plates','LB for liquid cultures, LB agar for plates.',['lb','lbl','lbagar']],
+['Precipitating DNA or RNA','3 M sodium acetate pH 5.2 and ethanol; resuspend in TE or water.',['naoac3','te1']],
+['Lysis and extraction buffers','Built from Tris-HCl, EDTA, NaCl and SDS stocks.',['tris8','edta05','nacl5','sds10']]];
+const defRecipes=()=>DREC.map(d=>({id:'d-'+d.id,name:d.name,x:d.x,al:d.al||[],comps:d.c.map(([n,a,u])=>({n,a,u})),fin:(d.f||[]).map(([n,pct])=>({n,pct})),note:d.note,src:d.src,v:d.v,use:USE[d.id]||'',def:true}));
+const userRecipes=()=>[...S.recipes.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+const allRec=()=>[...userRecipes(),...defRecipes()];
+const recById=id=>allRec().find(r=>r.id===id);
+const rcName=r=>r.x>1?`${r.name} ${fmtN(r.x)}×`:r.name;
+const nm=s=>String(s||'').toLowerCase().replace(/\b(buffer|solution|medium|broth|stock)\b/g,' ').replace(/[^a-z0-9µ.]/g,'');
+function findRec(name){
+  const q=nm(name);if(!q)return[];const all=allRec(),keys=r=>[r.name,...(r.al||[])].map(nm).filter(Boolean);
+  let hit=all.filter(r=>keys(r).includes(q));
+  if(!hit.length)hit=all.filter(r=>keys(r).some(k=>(k.includes(q)||q.includes(k))&&Math.min(k.length,q.length)>=3));
+  return hit;
+}
+function parseSolQ(t){
+  let s=' '+t+' ',vol=null,x=1,m=s.match(/(\d+(?:[.,]\d+)?)\s*(µl|μl|ul|ml|l|liters?|litres?)(?![a-z0-9])/i);
+  if(m){const n=parseNum(m[1]),u=m[2].toLowerCase();vol=u==='ml'?n:(u==='l'||u.startsWith('lit'))?n*1000:n/1000;s=s.replace(m[0],' ')}
+  m=s.match(/(\d+(?:[.,]\d+)?)\s*[x×](?![a-z0-9])/i);
+  if(m){x=parseNum(m[1]);s=s.replace(m[0],' ')}
+  const name=s.replace(/\b(of|make|prepare|please|need|i|want|a|an|the|to)\b/gi,' ').replace(/\s+/g,' ').trim();
+  if(!(vol>0))return{err:'Add a volume, for example 500 mL 1x TAE.'};
+  if(!(x>0))return{err:'The strength must be above 0, for example 1x.'};
+  if(!name)return{err:'Add the name of the solution, for example 500 mL 1x TAE.'};
+  return{vol,x,name};
+}
+function fmtAmt(a,u){
+  const s=v=>String(+v.toPrecision(3));
+  if(u==='g'){if(a>=1000)return s(a/1000)+' kg';if(a>=1)return s(a)+' g';if(a>=1e-3)return s(a*1e3)+' mg';return s(a*1e6)+' µg'}
+  if(u==='mL'){if(a>=1000)return s(a/1000)+' L';if(a>=1)return s(a)+' mL';return s(a*1e3)+' µL'}
+  return s(a)+' '+u;
+}
+function solHtml(q){
+  q=q.trim();if(!q)return'';
+  const p=parseSolQ(q);if(p.err)return`<div class="out err">${esc(p.err)}</div>`;
+  const hits=findRec(p.name);
+  if(!hits.length)return`<div class="out err">No recipe called "${esc(p.name)}". Pick one from the list below, or press New recipe to add your own.</div>`;
+  const seen=new Set(),opts=hits.filter(h=>{const k=nm(h.name);if(seen.has(k))return false;seen.add(k);return true});
+  if(opts.length>1)return`<div class="out err">Which one do you mean?<div class="row" style="margin-top:8px">${opts.map(h=>`<button data-x="rcuse:${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div></div>`;
+  const by=new Map();for(const h of hits)if(!by.has(h.x))by.set(h.x,h);
+  const vers=[...by.values()].sort((a,b)=>a.x-b.x),V=p.vol,cx=p.x,ref=vers.find(v=>Math.abs(v.x-cx)<1e-9)||vers[0];
+  const finOn=cx<=1+1e-9,fin=finOn?(ref.fin||[]).map(f=>({n:f.n,a:V*f.pct/100,pct:f.pct})):[],finV=fin.reduce((a,f)=>a+f.a,0);
+  const stocks=vers.filter(v=>v.x>cx*(1+1e-9));
+  const stockLines=stocks.map(s=>{const sv=V*cx/s.x,w=V-sv-finV;
+    if(w<0)return`<p style="margin:8px 0 0">From <b>${fmtN(s.x)}× stock</b>: not possible (the additions are larger than the final volume).</p>`;
+    return`<p style="margin:8px 0 0">From <b>${fmtN(s.x)}× stock</b>: <b>${fmtAmt(sv,'mL')}</b> stock${fin.map(f=>` + <b>${fmtAmt(f.a,'mL')}</b> ${esc(f.n)}`).join('')} + <b>${fmtAmt(w,'mL')}</b> water</p>`}).join('');
+  const k=(cx/ref.x)*(V/1000),rows=ref.comps.filter(c=>c.a>0).map(c=>({n:c.n,a:c.a*k,u:c.u}));
+  const warns=[];
+  if(cx>ref.x*(1+1e-9))warns.push(`This is more concentrated than the recipe (${fmtN(ref.x)}×): check that everything dissolves.`);
+  if(rows.some(r=>(r.u==='mL'&&r.a<0.02)||(r.u==='g'&&r.a<0.01)))warns.push('Some amounts are very small to measure accurately: make a larger batch or a stock and dilute it.');
+  if(!finOn&&(ref.fin||[]).length)warns.push(`${ref.fin.map(f=>f.n).join(', ')} is added only to the working (1×) solution, when you dilute the stock.`);
+  const first=stockLines?'':`<p style="margin:8px 0 0">No stronger stock recipe known: make it from the ingredients below.</p>`;
+  return`<div class="out"><div style="font:800 20px/1.2 Archivo,sans-serif">${fmtAmt(V,'mL')} of ${cx!==1||ref.x>1?fmtN(cx)+'× ':''}${esc(ref.name)}</div>${stockLines}${first}${ref.use?`<p class="hint" style="margin:10px 0 0"><b>Used for:</b> ${esc(ref.use)}</p>`:''}</div>
+  <div class="card"><h3>Make it from the ingredients</h3><table class="mix"><thead><tr><th>Ingredient</th><th class="num">Amount</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="num tot">${fmtAmt(r.a,r.u)}</td></tr>`).join('')}${fin.map(f=>`<tr><td>${esc(f.n)} (${fmtN(f.pct)}% v/v, added to the working solution)</td><td class="num tot">${fmtAmt(f.a,'mL')}</td></tr>`).join('')}</tbody><tfoot><tr><td>Water</td><td class="num">to ${fmtAmt(V,'mL')}</td></tr></tfoot></table>
+  ${warns.map(w=>`<p class="hint" style="margin:8px 0 0"><b>Note:</b> ${esc(w)}</p>`).join('')}
+  ${ref.note?`<p style="margin:10px 0 0;white-space:pre-wrap"><b>Method</b> (written for 1 L, scale the volumes): ${esc(ref.note)}</p>`:''}
+  <p class="hint" style="margin:8px 0 0">Recipe amounts are for 1 L of ${fmtN(ref.x)}×.${ref.def?(ref.v?' Checked against: ':' <b>Not checked against a published source.</b> Basis: ')+esc(ref.src||'')+'.':' Your own recipe.'} Always check against your lab's own protocol.</p></div>`;
+}
+let rcQ=LS.get('rcq','500 mL 1x TAE');
+function vSolutions(){
+  const u=userRecipes(),row=r=>`<div style="padding:6px 0;border-top:1px solid var(--line)"><div class="row"><b style="flex:1">${esc(rcName(r))}</b><button class="ghost" data-x="rcuse:${esc(r.id)}">Use</button>${r.def?`<button class="ghost" data-x="rccopy:${esc(r.id)}">Copy to edit</button>`:`<button class="ghost" data-x="rcedit:${esc(r.id)}">Edit</button><button class="ghost" style="color:var(--red)" data-x="rcdel:${esc(r.id)}">Delete</button>`}</div></div>`;
+  const chips=['tae50','tbe10','tbe5','pbs10','te1','run10','tow10','tbs10','lb'].map(i=>recById('d-'+i)).filter(Boolean);
+  return`<div class="card" id="rc-card"><h3>Make a solution</h3><p class="hint" style="margin:0">Type what you need, for example <b>500 mL 1x TAE</b>. It shows how much stock and water to use, and how to make it from powders.</p>
+  <input id="rc-q" value="${esc(rcQ)}" placeholder="500 mL 1x TAE" autocomplete="off" autocapitalize="none" aria-label="What do you need to make?" style="margin-top:10px">
+  <div class="pills" style="margin:10px 0 0">${chips.map(r=>`<button data-x="rcuse:${esc(r.id)}">${esc(rcName(r))}</button>`).join('')}</div>
+  <div id="rc-res">${solHtml(rcQ)}</div></div>
+  <details class="card"><summary>Which solution for which experiment?</summary>${EXPS.map(([e,h,ids])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(e)}</b><p style="margin:2px 0 6px">${esc(h)}</p><div class="pills" style="margin:0">${ids.map(i=>recById('d-'+i)).filter(Boolean).map(r=>`<button data-x="rcuse:${esc(r.id)}">${esc(rcName(r))}</button>`).join('')}</div></div>`).join('')}</details>
+  <details class="card"><summary>Recipes (${u.length+DREC.length})</summary><div class="row" style="margin:6px 0"><button class="pri" data-x="rcnew:">New recipe</button></div>
+  ${u.length?`<div class="sec">My recipes</div>${u.map(row).join('')}`:'<p class="hint">Your own recipes appear here. Use Copy to edit on a ready-made recipe, or New recipe.</p>'}
+  <div class="sec">Ready-made</div>${defRecipes().map(row).join('')}</details>`;
+}
+function recDialog(rc,copy,draft,err){
+  const v=draft||rc||{},ct=draft?draft.ct:(rc?rc.comps.map(c=>`${c.n} | ${c.a} | ${c.u}`).join('\n'):''),ft=draft?draft.ft:(rc?(rc.fin||[]).map(f=>`${f.n} | ${f.pct}`).join('\n'):'');
+  dialog(`<h3>${rc&&!copy?'Edit recipe':'New recipe'}</h3>${err?`<p class="out err" style="margin:8px 0">${esc(err)}</p>`:''}<form><label for="rd-n">Name</label><input id="rd-n" required value="${esc(v.name)}" placeholder="e.g. TAE">
+  <label for="rd-x">Strength these amounts make (×)</label><input id="rd-x" inputmode="decimal" value="${esc(v.x??1)}">
+  <label for="rd-c">Ingredients for 1 L</label><p class="hint" style="margin:0 0 6px">One per line: name | amount | unit (g, mg, µg, mL or µL).</p><textarea id="rd-c" placeholder="Tris base | 242 | g&#10;Glacial acetic acid | 57.1 | mL">${esc(ct)}</textarea>
+  <label for="rd-f">Added only to the working solution (optional)</label><p class="hint" style="margin:0 0 6px">One per line: name | % v/v, for example <code>Methanol | 20</code>.</p><textarea id="rd-f" style="min-height:56px">${esc(ft)}</textarea>
+  <label for="rd-u">Used for (optional)</label><input id="rd-u" value="${esc(v.use||'')}" placeholder="e.g. agarose gels, western blot washes">
+  <label for="rd-t">Notes (pH, how to make it)</label><textarea id="rd-t">${esc(v.note)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save recipe</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const g=i=>f.querySelector(i).value,UM={g:'g',mg:'mg','µg':'µg',ug:'µg','μg':'µg',kg:'kg',ml:'mL',l:'L','µl':'µL',ul:'µL','μl':'µL'};
+    const d={name:g('#rd-n').trim(),x:parseNum(g('#rd-x')),ct:g('#rd-c'),ft:g('#rd-f'),note:g('#rd-t'),use:g('#rd-u')};
+    const fail=m=>setTimeout(()=>recDialog(rc,copy,d,m),0);
+    const comps=[];
+    for(const l of d.ct.split('\n').map(x=>x.trim()).filter(Boolean)){
+      const p=l.split('|').map(x=>x.trim()),a=parseNum(p[1]),u=UM[(p[2]||'').toLowerCase()];
+      if(!p[0]||!(a>0)||!u)return fail('Check this line: "'+l+'". Use name | amount | unit (g, mg, µg, mL, µL).');
+      comps.push({n:p[0],a,u:u==='L'?'mL':u==='kg'?'g':u,..._scale(u,a)});
+    }
+    if(!comps.length)return fail('Add at least one ingredient.');
+    if(!(d.x>0))return fail('The strength must be a number above 0.');
+    const fin=[];
+    for(const l of d.ft.split('\n').map(x=>x.trim()).filter(Boolean)){
+      const p=l.split('|').map(x=>x.trim()),pc=parseNum(String(p[1]||'').replace('%',''));
+      if(!p[0]||!(pc>0&&pc<100))return fail('Check this line: "'+l+'". Use name | percent (above 0 and below 100).');
+      fin.push({n:p[0],pct:pc});
+    }
+    const o={id:rc&&!copy?rc.id:uid(),name:d.name,use:d.use.trim(),x:d.x,comps:comps.map(({n,a,u})=>({n,a,u})),fin,note:d.note.trim(),updated:Date.now()};
+    calcStale=true;save('recipes',o);
+  });
+}
+function _scale(u,a){return u==='L'?{a:a*1000}:u==='kg'?{a:a*1000}:{}}
+function rcSet(q){rcQ=q;LS.set('rcq',q);const i=$('#rc-q'),o=$('#rc-res');if(i)i.value=q;if(o)o.innerHTML=solHtml(q)}
+
+/* ---------- troubleshooter ---------- */
+/* General guidance from common manufacturer troubleshooting guides (NEB, Thermo Fisher, Qiagen, Bio-Rad) and standard methods texts. Each cause is [cause, what to do]. */
+const TCATS=[
+{id:'pcr0',t:'PCR: no band or a weak band',re:/pcr|amplif|primer|polimeraz|polymerase|taq|phusion|q5|thermocycl|thermozykl/,no:/qpcr|rt-?pcr|real.?time/,s:/no (band|product|amplif|pcr)|not (amplif|work)|nothing|faint|weak|fail|didn.?t|bant (yok|çık|gör)|band (yok|çık)|çıkmadı|cikmadi|görünmüyor|yok|zayıf|kein|keine|ohne/,c:[
+['The template is too little, degraded or carries inhibitors (phenol, ethanol, salts, EDTA).','Check the template on a gel, try a 10-fold dilution (it dilutes inhibitors), try more or less template, and clean it up if needed.'],
+['No positive control, so a failed reaction looks the same as a failed template.','Run a control that is known to work (known template with known primers) next to your samples.'],
+['The annealing temperature is too high for these primers.','Run a gradient starting about 5 °C below the lower primer Tm. Check Tm with your polymerase buffer conditions (Lab > Primers). The maker\'s own Tm calculator can differ by several degrees.'],
+['A component is missing, old or wrong: polymerase, dNTPs (freeze-thaw), primers, or too little Mg²⁺.','Remake the master mix and tick every reagent off as you add it. Use fresh aliquots. If your buffer has no Mg²⁺, titrate it in 0.5 mM steps.'],
+['Primers do not match the template (sequence, orientation) or form hairpins or dimers.','Re-check both primers against the template, and run them through the Primers tab and Primer-BLAST.'],
+['Too few cycles, or an extension time that is too short for the product length.','Use 30 to 35 cycles for low-copy templates. Follow your polymerase manual for the extension time per kb.'],
+['GC-rich or structured template does not denature or copy well.','Raise the denaturation temperature or time, add DMSO (3 to 5%) or betaine, or use a GC buffer.'],
+['Program, tubes or lid: wrong program loaded, tubes not sealed, evaporation.','Check the program and the lid, and re-run.'],
+['Too little product loaded or stain too weak, so a real band is not visible.','Load more, use fresh stain, compare with the ladder band intensities.']]},
+{id:'pcr1',t:'PCR: smear, extra bands or wrong size',re:/pcr|amplif|primer|polimeraz|polymerase|taq|phusion|q5|thermocycl|thermozykl/,no:/qpcr|rt-?pcr|real.?time/,s:/smear|multiple|extra|many|several|non.?specific|unspecific|unexpected|wrong size|laddering|dimer|çok(lu)? bant|fazla bant|birden fazla|istenmeyen|lekeli|mehrere|unspezifisch/,c:[
+['The annealing temperature is too low, so primers bind at wrong sites.','Raise it in 2 °C steps or run a gradient. Touchdown PCR also helps.'],
+['Too much template (genomic DNA or plasmid) or too many cycles.','Dilute the template 10-fold and use 25 to 30 cycles. Smears are common with excess template.'],
+['Too much primer or Mg²⁺.','Lower the primer to about 0.2 µM and reduce Mg²⁺ in 0.5 mM steps.'],
+['Primers bind at more than one site, or form primer-dimers (a small band below about 100 bp).','Check specificity with Primer-BLAST (this app does not search genomes). Redesign if they pair at the 3′ ends.'],
+['The reaction started at low temperature without hot start.','Use a hot-start polymerase, set up on ice and put tubes into a pre-heated block.'],
+['An extension time that is far too long, or too many cycles.','Shorten the extension to what the product length needs.'],
+['Carry-over of an earlier product.','Run a no-template control. If it has a band, see "Band in the no-template control".'],
+['The expected size is not what you think (intron, different template, different isoform).','Recalculate the product size from the sequence.']]},
+{id:'pcrnt',t:'PCR: band in the no-template control',re:/pcr|amplif|primer|ntc|no.?template|control|kontrol/,no:/qpcr|rt-?pcr|real.?time/,s:/ntc|no.?template|negative control|water control|contamin|bulaş|kirlen|kontrol|verunreinig/,c:[
+['Carry-over of earlier PCR products (the most common cause).','Use separate areas and pipettes for before and after PCR, filter tips, small aliquots of every reagent, and clean the bench with bleach or UV.'],
+['A contaminated reagent (water, primers, buffer, polymerase).','Replace each one with a fresh aliquot, one at a time, to find it. Set up the no-template control first and add template last.'],
+['Contamination from plasmid or positive control handled nearby.','Add positive controls last, in a separate area if possible.'],
+['The band is only primer-dimer (small, below about 100 bp).','Compare with the ladder. If it is a dimer, raise the annealing temperature or redesign the primers.'],
+['Template was added to the control tube by mistake.','Label tubes clearly and add template one tube at a time.']]},
+{id:'qpcr0',t:'qPCR: late Ct, NTC amplifies or odd melt curve',re:/qpcr|rt-?pcr|real.?time|\bct\b|melt|cq value|sybr|taqman/,s:/late|high ct|no ct|ntc|melt|multiple peak|variab|nonspecific|non.?specific|geç|yok/,c:[
+['The no-template control amplifies.','Look at the melt curve: a peak at a lower Tm than your product is primer-dimer, the same Tm means contamination. Use fresh water and primers and clean the work area.'],
+['All samples have a late Ct (above about 35): too little template, poor reverse transcription, inhibitors or inefficient primers.','Check RNA quality, try a 1:5 to 1:10 dilution, run a standard curve (efficiency 90 to 110%).'],
+['More than one melt peak: non-specific products or primer-dimers.','Raise the annealing temperature, lower the primer concentration, or redesign. Confirm one band on a gel.'],
+['Replicates differ by more than about 0.3 Ct.','Pipetting error or poor mixing: use a master mix, mix and spin the plate. Ct values near 35 are noisy by nature.'],
+['The no-RT control amplifies.','Genomic DNA is carried over: DNase-treat the RNA and use intron-spanning primers.'],
+['Baseline or threshold set badly.','Open the amplification plots and check the baseline cycles and threshold.']]},
+{id:'miniprep0',t:'Miniprep: low yield or poor quality',re:/miniprep|plasmid (prep|isol|dna)|midiprep|a260|nanodrop|plazmid|yield|verim/,s:/low|little|no dna|poor|yield|280|230|degrad|az|düşük|yok|wenig/,c:[
+['The culture was too small, too old or the wrong antibiotic was used.','Start from a fresh single colony and grow 12 to 16 h. Longer growth can lyse cells. Low-copy plasmids need a larger culture.'],
+['The pellet was not resuspended completely, or too many cells were used for the buffer volume.','Resuspend until there are no clumps. Use less culture or more buffer.'],
+['Lysis was too long or the mixing wrong.','Mix P2 gently and do not exceed 5 min. Mix N3 immediately. If P2 has crystals (cold), warm it.'],
+['RNase A is missing in P1 (RNA inflates the A260 reading).','Add RNase A to P1 as the kit says.'],
+['Ethanol was not added to the wash buffer concentrate, or the column was overloaded.','Check the bottle label and the kit manual.'],
+['Elution: cold or low-pH water, buffer not on the membrane, too short.','Use EB or water at pH 8 to 8.5, warm it to about 50 °C, apply to the centre of the membrane and wait 1 to 5 min.'],
+['A260/230 or A260/280 is low (protein, guanidine or ethanol carry-over).','Spin the empty column dry again, avoid touching the rim with flow-through, and use the same buffer for the blank and the sample.']]},
+{id:'transf0',t:'Transformation: no or very few colonies',re:/transform|colon|koloni|competent|kompetan|plate|plak/,s:/no colon|no growth|zero|few colon|nothing grew|koloni (yok|çık)|kolon(i)? yok|çıkmadı|hiç|keine kolon|wenige|0 colon/,c:[
+['The wrong or inactive antibiotic: plasmid resistance does not match, the plates are old, or the antibiotic went into hot agar.','Check the resistance gene of the plasmid, add antibiotic below about 55 °C, use fresh plates.'],
+['Low competent cell efficiency (old, thawed more than once, handled roughly).','Test the cells with an intact control plasmid (for example pUC19). Commercial cells are rated around 10⁸ to 10⁹ cfu/µg, home-made chemical cells are often 10⁶ to 10⁷.'],
+['Heat shock or recovery went wrong.','Thaw on ice, do not vortex, use the heat shock time and temperature of your cells (often 42 °C, 30 to 60 s), then put back on ice. Recover 45 to 60 min at 37 °C before plating, longer for kanamycin.'],
+['The DNA is the problem: ligation failed, too little DNA, or too much of the ligation mix.','Use no more than about 10% of the cell volume as ligation mix. Include a control with an intact plasmid.'],
+['The insert or protein is toxic to the cells.','Incubate at 30 °C, use a low-copy vector or a tightly regulated strain.'],
+['Plating and incubation.','Plate more of the cells, use dry plates, incubate 16 h or longer at 37 °C. Do not spread cells with a hot spreader.']]},
+{id:'clone1',t:'Cloning: colonies but no or wrong insert',re:/clon|insert|ligat|colony pcr|klon/,s:/no insert|wrong insert|empty|religat|self.?lig|insert (yok|missing)|colony pcr|negative|wrong|yanlış|yok/,c:[
+['The vector closed on itself (cut vector with compatible ends, or uncut vector).','Dephosphorylate single-enzyme vectors, gel-purify the cut vector, and always run a vector-only ligation control to see the background.'],
+['The digest was incomplete.','Check the digest on a gel, cut longer or with more enzyme, and clean up before ligation.'],
+['A wrong insert to vector ratio.','Try 3:1 and 1:1 (Calculation > Ligation: insert amount).'],
+['Ligation failed: old ligase buffer (ATP) or inactive ligase, or ends that cannot ligate.','Use fresh buffer in small aliquots, check that both ends have matching overhangs.'],
+['Restriction sites too close to the end of a PCR product, so the enzyme cut poorly.','Add extra bases 5′ of the site (the Primers > Design tab does this using NEB\'s table).'],
+['The insert itself contains one of the sites, or went in the wrong orientation.','Check the insert sequence for internal sites and verify clones by diagnostic digest, colony PCR or sequencing.']]},
+{id:'transf1',t:'Transformation: too many colonies, lawn or satellites',re:/transform|colon|koloni|plate|plak|lawn|satellite/,s:/too many|lawn|satellite|many|background|çok|çim|viele/,c:[
+['Background from uncut or self-ligated vector.','Gel-purify the cut vector, dephosphorylate if the ends are compatible, DpnI-digest PCR templates, and run a vector-only control.'],
+['Satellite colonies around big ones (ampicillin is broken down near the colony).','Do not incubate longer than about 16 h, use fresh plates, try carbenicillin, and pick colonies from the centre of the plate.'],
+['The antibiotic is too weak, old or was added to hot agar.','Remake the plates, add antibiotic below about 55 °C, and check the working concentration.'],
+['Too many cells or too much DNA plated.','Plate a dilution or a smaller volume.']]},
+{id:'digest0',t:'Restriction digest: incomplete or unexpected fragments',re:/digest|restriction|enzyme|cut|kesim|enzim|verdau/,s:/incomplete|uncut|extra|unexpected|wrong|not cut|star|smear|yok|yanlış|eksik/,c:[
+['Too much DNA or too little enzyme or time.','Use about 1 unit per µg DNA for 1 h as a start. Keep the enzyme at no more than 10% of the reaction (glycerol causes star activity).'],
+['Inhibitors in the DNA prep (ethanol, salt, EDTA, guanidine).','Clean up the DNA, and use less DNA volume if it is in TE.'],
+['Wrong buffer or enzymes that are not compatible in a double digest, or methylation blocks the site (dam, dcm).','Check the manufacturer\'s compatibility table. Use DNA from a dam⁻ or dcm⁻ strain if the site is blocked.'],
+['Star activity: too much enzyme, long incubation or high glycerol.','Reduce enzyme and time, or use a high-fidelity (HF) version.'],
+['Uncut supercoiled plasmid runs faster than linear DNA, nicked circles run slower.','Run an uncut control lane next to the digest to recognise these bands.'],
+['The enzyme is old or was stored badly.','Test it on a control DNA.'],
+['The map you expected is wrong.','Re-check the sequence, and the positions of all sites.']]},
+{id:'gel0',t:'Agarose gel problems',re:/gel|agaroz|agarose|ladder|marker|well|smil|elektrofor/,no:/western|sds-?page|protein|blot/,s:/nothing|no band|faint|smear|smile|curved|well|fuzzy|ladder|yok|silik|lekeli|kein|schmier/,c:[
+['Nothing visible, not even the ladder: no stain, old stain, wrong direction, or ran too long.','Check the stain, the electrode orientation (DNA runs to the positive electrode) and the run time. Image with the right filter.'],
+['Faint bands: too little DNA or weak stain.','Load more DNA (ethidium bromide shows roughly 1 to 10 ng per band; 50 to 100 ng per band is comfortable) and expose longer.'],
+['Smeared lanes: too much DNA, degraded DNA, voltage too high, salty sample.','Load less, keep samples cold, run at no more than about 5 to 8 V/cm.'],
+['Smiling or curved bands: gel heated unevenly.','Lower the voltage, use enough buffer, and run the gel in the same buffer it was made in.'],
+['DNA stuck in the wells: protein, very large DNA, or bubbles.','Clean up the sample, mix with loading dye, make sure the wells are free of bubbles.'],
+['Fuzzy bands: old or exhausted buffer, or too much salt.','Use fresh running buffer, and the same buffer in the gel and in the tank.']]},
+{id:'western0',t:'Western blot: no or weak signal',re:/western|blot|antibod|antikör|immuno|ecl|membrane|membran|pvdf|nitrocell/,s:/no signal|nothing|weak|faint|no band|yok|zayıf|kein|schwach|çıkmadı/,c:[
+['Too little protein, low expression, or degradation.','Load 20 to 50 µg lysate, add protease inhibitors, and include a positive control lysate and a loading control.'],
+['The transfer failed or was incomplete.','Stain the membrane with Ponceau S right after transfer, check the sandwich order and bubbles, activate PVDF in methanol, and adapt the transfer time to the protein size (small proteins pass through, large ones need longer).'],
+['The primary antibody is not suited for western, too dilute, or old.','Check the data sheet, try a lower dilution, incubate overnight at 4 °C.'],
+['The secondary antibody does not match the species, or the HRP is inhibited (sodium azide).','Check species, and never use azide with HRP.'],
+['Blocking masks the epitope (milk with phospho-antibodies).','Use BSA for phospho-specific antibodies, or try another blocker.'],
+['Detection: old substrate, too short exposure, or a dried membrane.','Use fresh substrate, expose longer, and keep the membrane wet.'],
+['The protein is outside the range of the gel.','Use a different gel percentage or membrane pore size (0.2 µm for small proteins).']]},
+{id:'western1',t:'Western blot: high background or extra bands',re:/western|blot|antibod|antikör|immuno|ecl|membrane|membran|pvdf|nitrocell/,s:/background|dirty|extra|multiple|non.?specific|smear|many|arka|fazla|çok|hintergrund/,c:[
+['Blocking is not enough.','Block 1 h at room temperature in 5% milk or BSA in TBST, made fresh.'],
+['The antibody is too concentrated.','Dilute the primary and the secondary. Run a secondary-only control to find the source.'],
+['Not enough washing.','Wash 3 times 10 min in TBST, in plenty of buffer.'],
+['The membrane dried out or was touched.','Keep it wet and use forceps.'],
+['Overexposure.','Use a shorter exposure.'],
+['Extra bands are degradation products, cross-reactivity or modified forms.','Add protease inhibitors, keep samples cold, use a knockout or knockdown control, and add fresh reducing agent to the sample buffer.'],
+['Contaminated buffers.','Make fresh TBST or PBST.']]},
+{id:'cell0',t:'Cell culture: contamination or poor growth',re:/cell|hücre|zell|culture|kültür|mycoplasma|medium|incubator|passage|passaj/,s:/contamin|cloudy|bulaş|kirlen|infect|yeast|fungus|mold|mycoplasma|slow|dying|poor|not growing|büyümüyor|ölü|yavaş|trüb/,c:[
+['Bacterial contamination: cloudy medium, a fast yellow colour change, moving particles.','Discard (do not rescue unless irreplaceable), disinfect hood and incubator, and check your technique and reagents.'],
+['Fungal or yeast contamination: filaments, floating clumps, buds.','Discard, clean the incubator and its water tray.'],
+['Mycoplasma: no visible signs, but slow growth or odd behaviour.','Test (PCR or a staining kit), quarantine the line, and follow your lab\'s rules on treating or discarding.'],
+['Medium, serum or supplements are old, wrong, or from a new lot.','Check expiry dates and the medium colour (pH), and test a new lot on a sample.'],
+['Seeding density, passage number or trypsin time.','Keep cells at the recommended density, avoid very high passage numbers, and do not over-trypsinise.'],
+['Incubator conditions.','Check temperature, CO₂ and humidity.']]},
+{id:'transfect0',t:'Transfection: low efficiency or no expression',re:/transfect|lipofect|transfeksiyon|electropor|expression|ifade/,s:/low|no |none|weak|nothing|az|yok|düşük|kein/,c:[
+['The cells were not in good shape or at the wrong density.','Use healthy, low-passage cells at the confluence your reagent manual suggests (often about 70 to 90%). Test for mycoplasma.'],
+['DNA quality or amount, or the DNA to reagent ratio.','Use clean, endotoxin-free DNA, titrate the ratio, and form complexes in the medium the manual specifies.'],
+['The construct does not express: promoter not active in this cell type, frame error, missing start codon or Kozak.','Sequence-check the construct. Transfect a GFP control plasmid in parallel to separate transfection from expression problems.'],
+['Wrong time point.','Check at 24, 48 and 72 h.'],
+['Detection fails, not expression.','Check the antibody or reporter assay with a positive control.']]},
+{id:'protexp0',t:'Protein expression: none, low or insoluble',re:/express|ifade|induc|iptg|bl21|inclusion|soluble|purif|ni-?nta|his.?tag|protein/,no:/western|blot/,s:/no |none|low|insoluble|inclusion|not soluble|çözünm|yok|düşük|unlöslich/,c:[
+['No induction: old IPTG, wrong strain, wrong OD, or the plasmid was lost.','Induce at OD600 about 0.4 to 0.8 with fresh IPTG, use a strain with the T7 polymerase for T7 vectors, and compare uninduced and induced samples on SDS-PAGE.'],
+['The protein is toxic: leaky expression before induction.','Use a pLysS strain or glucose in the medium, a lower temperature, or a tighter vector.'],
+['Inclusion bodies (insoluble).','Induce at 16 to 25 °C, lower the IPTG concentration, try a solubility tag (MBP, SUMO) or chaperones, and change the lysis buffer.'],
+['Rare codons.','Use a strain that supplies rare tRNAs or a codon-optimised gene.'],
+['Degradation.','Use a protease-deficient strain, protease inhibitors, and keep everything cold.'],
+['The construct is wrong (frame, tag, start codon).','Verify by sequencing, and detect with a tag antibody.']]},
+{id:'seq0',t:'Sanger sequencing: poor or mixed traces',re:/sequenc|sekans|trace|chromatogram|sanger/,s:/poor|noisy|mixed|fail|stop|dies|weak|bad|kötü|karışık|yok|schlecht/,c:[
+['The amount or purity of the template is wrong (salt, ethanol, RNA, too much or too little DNA).','Follow your sequencing provider\'s concentration guidelines and check A260/280 and A260/230.'],
+['The primer is wrong, degraded or binds in more than one place.','Check the sequence and the binding site, and use a fresh aliquot.'],
+['Mixed peaks from the start: two templates (a mixed colony) or leftover PCR primers in a PCR product.','Re-streak and pick a single colony, or clean up the PCR product (for example exonuclease and phosphatase) before sequencing.'],
+['The signal drops after a point: strong structure, GC-rich region or a homopolymer run.','Ask the provider for a protocol for difficult templates, or sequence from the other direction.'],
+['Noisy early signal.','Too much template or primer-dimer: use less.']]}
+];
+let trQ='',trRun='',trCat='',trShown=false;
+function trMatch(txt){
+  const t=txt.toLowerCase();
+  return TCATS.map((c,i)=>{if(!c.re.test(t)||(c.no&&c.no.test(t)))return null;return{c,s:1+(c.s.test(t)?3:0)-i*1e-3}}).filter(Boolean).sort((a,b)=>b.s-a.s);
+}
+function trChecks(r,cat){
+  const L=[],m=runModel(r),st=realSteps(r),nd=st.filter(([,i])=>!r.done?.[i]),txt=(r.steps||[]).map(x=>x.t).join('\n'),meta=[r.samples,r.notes,r.title].join(' ');
+  const W=t=>L.push({l:'warn',t}),I=t=>L.push({l:'info',t}),K=t=>L.push({l:'ok',t});
+  I(`Run "${r.title||r.pname}"${r.pver?' (protocol v'+r.pver+')':''}, ${when(r.started)}. Outcome you chose: ${m.oc||'not set'}.`);
+  if(r.status!=='running'){if(nd.length)W(`${nd.length} step${nd.length>1?'s were':' was'} not marked done: ${nd.slice(0,4).map(([x])=>x.t.slice(0,50)).join('; ')}${nd.length>4?'…':''}. If you skipped one, it may be the cause.`);else K('All steps were marked done.')}
+  if(r.dev)W('You recorded this deviation: '+r.dev.slice(0,200)+'. Suspect deviations first.');else I('No deviations are recorded. If you changed any temperature, amount or reagent, add it under Run details.');
+  if(!r.samples)I('No sample names are recorded.');
+  if((r.lots||[]).length&&!m.lots.length)I('No reagent lot numbers are recorded, so a bad batch cannot be traced.');
+  if(r.notes)I('Your notes: '+r.notes.slice(0,200));
+  const id=cat.id;
+  if(['pcr0','pcr1','pcrnt','qpcr0'].includes(id)){
+    if(!/ntc|no[- ]?template|negative|positive|control|kontrol|water/i.test(meta))W('No control is recorded in the samples or notes (no-template control, positive control). Without controls you cannot tell template, reagent and contamination problems apart.');else K('A control is mentioned in your samples or notes.');
+    const cy=txt.match(/(\d+)\s*cycles?/i);
+    if(cy){const n=+cy[1];if(n<25)W(`The program has ${n} cycles: low-copy templates usually need 30 to 35.`);else if(n>35)W(`The program has ${n} cycles: more than about 35 raises smears and non-specific products.`);else K(`The program has ${n} cycles, in the usual range.`)}
+    if((r.mix||[]).length){const has=re=>r.mix.some(x=>re.test(x.n));
+      if(!has(/polymerase|taq|phusion|q5|pfu|kapa|dream|hot ?start|master ?mix|supermix/i))W('The master mix lists no polymerase.');
+      if(!has(/primer/i))W('The master mix lists no primers.');
+      if(!has(/dntp|master ?mix|supermix/i))I('The master mix lists no dNTPs (fine if your buffer or mix already contains them).')}
+  }
+  if(id==='gel0'&&!/ladder|marker|leiter/i.test(meta))I('No ladder or marker is recorded in your samples: it is needed to size bands.');
+  if(id.startsWith('western')&&!/loading control|actin|gapdh|tubulin|vinculin|ponceau|positive|lysate/i.test(meta))I('No loading control or positive control is recorded.');
+  if(['transf0','transf1','clone1'].includes(id)&&!/control|kontrol|vector.?only|puc|empty/i.test(meta))W('No transformation or ligation control is recorded (cells without DNA, cells with an intact control plasmid, a vector-only ligation). Controls tell you which part failed.');
+  if(id==='miniprep0'&&!/260|ng\/µl|ng\/ul|a260|ng\/μl/i.test(r.notes||''))I('Write the concentration, A260/280 and A260/230 in the notes to track DNA quality.');
+  return L;
+}
+function trHtml(){
+  const run=trRun&&S.runs.get(trRun),txt=trQ.trim();
+  let cats=[];
+  if(trCat)cats=[TCATS.find(c=>c.id===trCat)].filter(Boolean);
+  else if(txt||run)cats=trMatch(txt+' '+(run?run.pname+' '+(run.title||''):'')).map(x=>x.c);
+  if(!trCat&&!txt)return`<div class="out err">Describe what went wrong, or pick a problem type.</div>`;
+  if(!cats.length)return`<div class="out err">I could not match your words to a known problem. Pick a problem type above, or press Copy question and ask Claude.</div>`;
+  const c=cats[0],more=cats.slice(1,4);
+  return`<div class="card"><h3>${esc(c.t)}</h3><p class="hint" style="margin:0">Most likely first. General guidance: check your polymerase, kit or antibody manual and ask your supervisor.</p>
+  <ol class="tc">${c.c.map(([a,b])=>`<li><b>${esc(a)}</b><br><span class="hint">What to do: ${esc(b)}</span></li>`).join('')}</ol></div>
+  ${run?`<div class="card"><h3>From your run</h3>${checkList(trChecks(run,c))}</div>`:`<p class="hint">Pick a run above and the app also checks what you recorded in it.</p>`}
+  ${more.length?`<p class="hint" style="margin-bottom:6px">Other possible problems:</p><div class="pills">${more.map(x=>`<button data-x="trcat:${x.id}">${esc(x.t)}</button>`).join('')}</div>`:''}`;
+}
+function vTrouble(){
+  const rs=runs().sort((a,b)=>(b.started||0)-(a.started||0)).slice(0,80);
+  return`<h2>Troubleshooter</h2><p class="hint">Say what went wrong, for example "my PCR gave no band". It lists likely causes and fixes, and if you pick a run it checks the parameters recorded in it. Turkish and German words work too.</p>
+  <label for="tr-q">What went wrong?</label><textarea id="tr-q" style="min-height:70px" placeholder="e.g. my PCR gave no band">${esc(trQ)}</textarea>
+  <label for="tr-run">Run (optional)</label><select id="tr-run"><option value="">No run, general causes only</option>${rs.map(r=>`<option value="${esc(r.id)}"${r.id===trRun?' selected':''}>${esc(runLabel(r.id))}</option>`).join('')}</select>
+  <label for="tr-cat">Problem type</label><select id="tr-cat"><option value="">Match from my words</option>${TCATS.map(c=>`<option value="${c.id}"${c.id===trCat?' selected':''}>${esc(c.t)}</option>`).join('')}</select>
+  <div class="row" style="margin:14px 0"><button class="tape" data-x="trgo:">Find causes</button><button data-x="trai:">Copy question</button></div>
+  <div id="tr-out">${trShown?trHtml():''}</div>`;
+}
+labReg('trouble','Troubleshoot',vTrouble,null,false);
+
+/*QPCR-START*/
+const qMean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const qSD=a=>a.length<2?NaN:Math.sqrt(a.reduce((s,x)=>s+(x-qMean(a))**2,0)/(a.length-1));
+function stdCurve(pts){
+  const n=pts.length;if(n<3)throw new Error('Need at least 3 Ct values.');
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),mx=qMean(xs),my=qMean(ys);
+  let sxx=0,sxy=0,syy=0;
+  for(let i=0;i<n;i++){sxx+=(xs[i]-mx)**2;sxy+=(xs[i]-mx)*(ys[i]-my);syy+=(ys[i]-my)**2}
+  if(!(sxx>0))throw new Error('Need at least two different amounts.');
+  const slope=sxy/sxx,icpt=my-slope*mx,r2=syy>0?sxy*sxy/(sxx*syy):1;
+  if(!(slope<0))throw new Error('The slope is not negative: Ct should rise as the amount falls.');
+  return{slope,icpt,r2,E:Math.pow(10,-1/slope)-1,n,levels:new Set(xs.map(x=>x.toFixed(9))).size};
+}
+function parseCurve(text,start,fac){
+  const pts=[],rows=[];let lvl=0;
+  for(const line of String(text).split('\n')){
+    const l=line.trim();if(!l)continue;
+    let q,rest=l;const bar=l.indexOf('|');
+    if(bar>=0){q=parseNum(l.slice(0,bar));rest=l.slice(bar+1)}else q=start/Math.pow(fac,lvl);
+    lvl++;
+    const cts=rest.split(/[\s;]+/).filter(Boolean).map(parseNum).filter(x=>isFinite(x)&&x>0&&x<60);
+    if(!(q>0)||!cts.length)continue;
+    rows.push({q,cts});for(const c of cts)pts.push({x:Math.log10(q),y:c});
+  }
+  return{pts,rows};
+}
+/* data[gene][sample] = array of Ct numbers. o: refs[], cal, tgts[], samples[], method 'livak'|'pfaffl', eff{gene:percent} */
+function qCalc(data,o){
+  const gm=(g,s)=>{const a=(data[g]&&data[g][s])||[];return a.length?{m:qMean(a),sd:qSD(a),n:a.length}:null};
+  const sq=x=>isNaN(x)?0:x*x;
+  const refOf=s=>{
+    const L=o.refs.map(g=>gm(g,s));if(!L.length||L.some(x=>!x))return null;
+    return{m:qMean(L.map(x=>x.m)),sd:Math.sqrt(L.reduce((a,x)=>a+sq(x.sd),0))/L.length,L,n:Math.min(...L.map(x=>x.n))};
+  };
+  const rows=[],Rc=refOf(o.cal);
+  for(const t of o.tgts){
+    const Tc=gm(t,o.cal);
+    for(const s of o.samples){
+      const T=gm(t,s),R=refOf(s),row={gene:t,sample:s,warn:[]};
+      if(!T||!R||!Tc||!Rc){row.fold=null;row.miss=!T?'no Ct for '+t:!R?'no Ct for the reference gene':!Tc?'no Ct for '+t+' in the calibrator':'no Ct for the reference gene in the calibrator';rows.push(row);continue}
+      Object.assign(row,{Tm:T.m,Rm:R.m,dct:T.m-R.m,sd:Math.sqrt(sq(T.sd)+sq(R.sd))});
+      row.ddct=row.dct-(Tc.m-Rc.m);
+      if(o.method==='pfaffl'){
+        const Et=1+(o.eff[t]||0)/100;let nf=1;
+        o.refs.forEach((g,k)=>{const Er=1+(o.eff[g]||0)/100,c=gm(g,o.cal).m,x=R.L[k].m;nf*=Math.pow(Er,(c-x)/o.refs.length)});
+        row.fold=Math.pow(Et,Tc.m-T.m)/nf;row.lo=row.hi=null;
+      }else{row.fold=Math.pow(2,-row.ddct);row.lo=Math.pow(2,-(row.ddct+row.sd));row.hi=Math.pow(2,-(row.ddct-row.sd))}
+      if(T.n<2||R.n<2)row.warn.push('single replicate: no error estimate');
+      if(T.sd>0.3)row.warn.push(t+' replicates differ (SD '+T.sd.toFixed(2)+')');
+      if(R.L.some(x=>x.sd>0.3))row.warn.push('reference replicates differ (SD '+Math.max(...R.L.map(x=>x.sd||0)).toFixed(2)+')');
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+function qLayout(samples,genes,reps,ntc){
+  const w=[],C=12;
+  for(const g of genes){
+    const cells=[];
+    for(const s of samples)for(let r=0;r<reps;r++)cells.push({sample:s,gene:g,rep:r+1});
+    if(ntc)for(let r=0;r<reps;r++)cells.push({sample:'NTC',gene:g,rep:r+1});
+    while(w.length%C)w.push(null);
+    for(const c of cells)w.push(c);
+  }
+  while(w.length&&w[w.length-1]===null)w.pop();
+  if(w.length>96)return{err:'This layout needs '+w.length+' wells and a 96-well plate has 96. Use fewer samples, genes or replicates.'};
+  w.forEach((c,i)=>{if(c)c.id=String.fromCharCode(65+Math.floor(i/C))+(i%C+1)});
+  return{wells:w};
+}
+function parseCts(text,wells){
+  const used=wells.filter(Boolean),byId=new Map(used.map(w=>[w.id,w])),out=new Map(),bad=[];let seq=0;
+  const NUL=/^(undetermined|undet\.?|n\/?a|nan|no ?ct|-|—|–)$/i,WID=/^[A-Ha-h]\d{1,2}$/;
+  for(const line of String(text).split('\n')){
+    const t=line.trim().split(/[\s;]+/).filter(Boolean);if(!t.length)continue;
+    const last=t[t.length-1];let v;
+    if(NUL.test(last))v=null;else if(/^\d+([.,]\d+)?$/.test(last)){v=parseNum(last);if(!(v>0&&v<60))v=null}else continue;
+    if(t.length>1&&WID.test(t[0])){const id=t[0].toUpperCase();if(byId.has(id))out.set(id,v);else bad.push(t[0])}
+    else{if(seq<used.length)out.set(used[seq].id,v);seq++}
+  }
+  return{out,extra:Math.max(0,seq-used.length),bad};
+}
+function qData(wells,cts){
+  const d={},ntc={};
+  for(const w of wells){
+    if(!w)continue;const v=cts.get(w.id);if(v==null)continue;
+    if(w.sample==='NTC'){(ntc[w.gene]=ntc[w.gene]||[]).push(v)}
+    else{d[w.gene]=d[w.gene]||{};(d[w.gene][w.sample]=d[w.gene][w.sample]||[]).push(v)}
+  }
+  return{d,ntc};
+}
+/*QPCR-END*/
+/*ALIGN-START*/
+const SQ_CMP={A:'T',C:'G',G:'C',T:'A',N:'N'};
+const rcN=s=>s.split('').reverse().map(c=>SQ_CMP[c]||'N').join('');
+const CODON_AA='FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+const trCodon=c=>{const i=[...c].map(x=>'TCAG'.indexOf(x));return i.some(x=>x<0)?'?':CODON_AA[16*i[0]+4*i[1]+i[2]]};
+function cleanDNA(t){
+  const s=String(t).split('\n').filter(l=>!l.trim().startsWith('>')).join('').toUpperCase().replace(/[^A-Z]/g,'').replace(/U/g,'T');
+  const odd=[...new Set(s.replace(/[ACGTRYSWKMBDHVN]/g,''))];
+  return{seq:s.replace(/[^ACGT]/g,'N'),nonACGT:s.replace(/[ACGT]/g,'').length,odd};
+}
+/* Semi-global (overlap) alignment with affine gaps (Gotoh). End gaps are free in both sequences.
+   Gap of length k scores GO+(k-1)*GE. N scores 0 against anything. */
+function alignSG(ref,read,sc){
+  const M=sc?.M??2,X=sc?.X??-3,GO=sc?.GO??-5,GE=sc?.GE??-2,NEG=-1e9;
+  const m=ref.length,n=read.length,W=m+1,T=new Uint8Array((n+1)*W);
+  let Hp=new Int32Array(W),Hc=new Int32Array(W),Ep=new Int32Array(W).fill(NEG),Ec=new Int32Array(W);
+  let best=NEG,bi=0,bj=0;
+  for(let i=1;i<=n;i++){
+    Hc[0]=0;Ec[0]=NEG;let F=NEG;const rc=read.charCodeAt(i-1);
+    for(let j=1;j<=m;j++){
+      let tb=0;const eo=Hp[j]+GO,ee=Ep[j]+GE;let e;
+      if(ee>=eo){e=ee;tb|=4}else e=eo;
+      Ec[j]=e;
+      const fo=Hc[j-1]+GO,fe=F+GE;let f;
+      if(fe>=fo){f=fe;tb|=8}else f=fo;
+      F=f;
+      const a=ref.charCodeAt(j-1),s=(a===78||rc===78)?0:(a===rc?M:X);
+      let h=Hp[j-1]+s,src=0;
+      if(e>h){h=e;src=1}
+      if(f>h){h=f;src=2}
+      Hc[j]=h;T[i*W+j]=tb|src;
+    }
+    if(Hc[m]>best){best=Hc[m];bi=i;bj=m}
+    let x=Hp;Hp=Hc;Hc=x;x=Ep;Ep=Ec;Ec=x;
+  }
+  for(let j=0;j<=m;j++)if(Hp[j]>best){best=Hp[j];bi=n;bj=j}
+  const ops=[];let i=bi,j=bj,st=0;
+  while(i>0&&j>0){
+    const t=T[i*W+j];
+    if(st===0){
+      const src=t&3;
+      if(src===0){const a=ref[j-1],b=read[i-1];ops.push({t:(a==='N'||b==='N')?'N':a===b?'M':'X',a,b});i--;j--}
+      else st=src;
+    }else if(st===1){ops.push({t:'I',a:'-',b:read[i-1]});st=(t&4)?1:0;i--}
+    else{ops.push({t:'D',a:ref[j-1],b:'-'});st=(t&8)?2:0;j--}
+  }
+  ops.reverse();
+  return{score:best,ops,rs:j,re:bj,qs:i,qe:bi};
+}
+/* events from alignment ops. ref and q are the strings that were aligned; q index -> caller maps to read coordinates */
+function sgEvents(res){
+  const ev=[];let rp=res.rs,qp=res.qs,k=0;const ops=res.ops;
+  const cnt={M:0,X:0,N:0,I:0,D:0};
+  while(k<ops.length){
+    const o=ops[k];
+    if(o.t==='M'){cnt.M++;rp++;qp++;k++}
+    else if(o.t==='N'){cnt.N++;rp++;qp++;k++}
+    else if(o.t==='X'){cnt.X++;ev.push({t:'sub',pos:rp+1,q:qp,ref:o.a,read:o.b});rp++;qp++;k++}
+    else if(o.t==='I'){let s='';const q0=qp;while(k<ops.length&&ops[k].t==='I'){s+=ops[k].b;qp++;k++;cnt.I++}ev.push({t:'ins',after:rp,q:q0,seq:s})}
+    else{let s='';const r0=rp;while(k<ops.length&&ops[k].t==='D'){s+=ops[k].a;rp++;k++;cnt.D++}ev.push({t:'del',from:r0+1,to:rp,q:qp,seq:s})}
+  }
+  return{ev,cnt};
+}
+/*ALIGN-END*/
+
+/* ---------- catalog: plasmids, strains, cell lines ---------- */
+const CGT=['Plasmid','Bacterial strain','Cell line','Other'];
+let cgF='all',cgQ='';
+const cgItems=()=>[...S.strains.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{numeric:true}));
+function cgPlace(it){
+  if(!it.boxId)return'';const b=S.boxes.get(it.boxId);
+  return b?b.name+(it.slot?' · slot '+it.slot:'')+(b.loc?' · '+b.loc:''):'Box no longer exists';
+}
+const cgMatch=(it,q,f)=>(f==='all'||it.type===f)&&(!q||[it.name,it.type,it.vector,it.detail,it.res,it.src,it.notes,cgPlace(it)].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+function cgCard(it){
+  const b=it.boxId&&S.boxes.get(it.boxId),tube=b&&it.slot&&b.slots?.[it.slot],mu=safeUrl(it.map);
+  const line=[it.vector&&'Vector: '+it.vector,it.detail,it.src&&'Source: '+it.src].filter(Boolean).map(esc).join(' · ');
+  return`<div class="card stk"><div class="top"><div><div class="nm">${esc(it.name)}</div><div style="margin-top:4px"><span class="tag">${esc(it.type||'Other')}</span>${it.res?` <span class="tag mid">${esc(it.res)}</span>`:''}${it.passage!==''&&it.passage!=null?` <span class="tag grp">Passage ${esc(it.passage)}${it.pdate?' · '+esc(it.pdate):''}</span>`:''}</div>${line?`<div class="hint" style="margin-top:6px">${line}</div>`:''}
+  ${it.boxId?`<div class="hint" style="margin-top:4px">Freezer: ${esc(cgPlace(it))}${tube?' (tube: '+esc(tube.n)+')':b&&it.slot?' (no tube recorded in that slot)':''}</div>`:''}
+  ${mu?`<div class="hint" style="margin-top:4px">Map: <a class="ext" href="${esc(mu)}" target="_blank" rel="noopener noreferrer">${esc(it.map)}</a></div>`:''}${it.notes?`<div class="hint" style="margin-top:4px;white-space:pre-wrap">${esc(it.notes)}</div>`:''}</div></div>
+  <div class="row" style="margin-top:10px">${b?`<button data-x="cgfz:${esc(it.id)}">Show in Freezer</button>`:''}${it.type==='Cell line'||it.passage!==''&&it.passage!=null?`<button data-x="cgp:${esc(it.id)}">Passaged +1</button>`:''}<button class="ghost" data-x="cgedit:${esc(it.id)}">Edit</button><button class="ghost" style="color:var(--red)" data-x="cgdel:${esc(it.id)}">Delete</button></div></div>`;
+}
+function cgListHtml(){
+  const l=cgItems().filter(it=>cgMatch(it,cgQ,cgF));
+  return l.length?l.map(cgCard).join(''):`<div class="empty">${cgQ||cgF!=='all'?'No entries match.':'No entries yet. Press New entry and add a plasmid, strain or cell line.'}</div>`;
+}
+function vCatalog(){
+  const all=cgItems(),cnt=k=>k==='all'?all.length:all.filter(x=>x.type===k).length;
+  return`<div class="row"><h2 style="margin-right:auto">Catalog</h2><button class="pri" data-x="cgnew:">New entry</button></div>
+  <p class="hint">Plasmids, bacterial strains and cell lines, each linked to its tube in the Freezer map.</p>
+  <div class="pills">${['all',...CGT].map(k=>`<button data-x="cgf:${esc(k)}"${cgF===k?' class="on"':''}>${k==='all'?'All':esc(k)} (${cnt(k)})</button>`).join('')}</div>
+  <input id="cg-q" type="search" value="${esc(cgQ)}" placeholder="Search name, vector, resistance, source, place" aria-label="Search catalog">
+  <div id="cg-list">${cgListHtml()}</div>${syncNote()}`;
+}
+function cgDialog(it,draft,err){
+  const v=draft||it||{type:'Plasmid'},bx=boxes();
+  const f=(id,l,val,ph,ex='')=>`<label for="${id}">${l}</label><input id="${id}" value="${esc(val)}" placeholder="${esc(ph||'')}" ${ex}>`;
+  const resl=['Ampicillin','Kanamycin','Chloramphenicol','Spectinomycin','Tetracycline','Puromycin','G418','Hygromycin','Blasticidin','Zeocin'];
+  dialog(`<h3>${it?'Edit entry':'New entry'}</h3>${err?`<p class="out err" style="margin:8px 0">${esc(err)}</p>`:''}<form>
+  <label for="cg-t">Type</label><select id="cg-t">${CGT.map(k=>`<option${k===v.type?' selected':''}>${k}</option>`).join('')}</select>
+  ${f('cg-n','Name',v.name,'e.g. pcDNA3.1-GFP, DH5α, HEK293T','required')}
+  ${f('cg-v','Vector / backbone',v.vector,'e.g. pcDNA3.1(+), pET28a')}
+  ${f('cg-d','Insert, genotype or cell type',v.detail,'e.g. EGFP, ΔrecA, human kidney')}
+  ${f('cg-r','Resistance / selection',v.res,'e.g. Ampicillin 100 µg/mL','list="cg-rl"')}<datalist id="cg-rl">${resl.map(x=>`<option value="${x}">`).join('')}</datalist>
+  ${f('cg-s','Source',v.src,'e.g. Addgene #13031, Prof. Müller lab, ATCC')}
+  <div class="grid2"><div><label for="cg-b">Glycerol stock: freezer box</label><select id="cg-b"><option value="">Not in the freezer map</option>${bx.map(b=>`<option value="${esc(b.id)}"${b.id===v.boxId?' selected':''}>${esc(b.name)}${b.loc?' ('+esc(b.loc)+')':''}</option>`).join('')}</select></div><div>${f('cg-sl','Slot',v.slot,'e.g. B4','autocapitalize="characters"')}</div></div>
+  <label class="chk"><input type="checkbox" id="cg-mk"${draft?(draft.mk?' checked':''):' checked'}> Add a tube record to that slot if it is empty</label>
+  <div class="grid2"><div>${f('cg-p','Passage number',v.passage??'','cell lines','inputmode="numeric"')}</div><div><label for="cg-pd">Last passaged</label><input id="cg-pd" type="date" value="${esc(v.pdate||'')}"></div></div>
+  ${f('cg-m','Map: link to file or page',v.map,'e.g. https://www.addgene.org/… or a shared drive link','inputmode="url" autocapitalize="none"')}
+  <label for="cg-x">Notes</label><textarea id="cg-x" style="min-height:60px">${esc(v.notes)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,fm=>{
+    const g=i=>fm.querySelector(i).value.trim();
+    const d={type:g('#cg-t'),name:g('#cg-n'),vector:g('#cg-v'),detail:g('#cg-d'),res:g('#cg-r'),src:g('#cg-s'),boxId:g('#cg-b'),slot:g('#cg-sl').toUpperCase(),mk:fm.querySelector('#cg-mk').checked,passage:g('#cg-p'),pdate:g('#cg-pd'),map:g('#cg-m'),notes:g('#cg-x')};
+    const fail=m=>setTimeout(()=>cgDialog(it,d,m),0);
+    if(d.passage!==''&&!/^\d+$/.test(d.passage))return fail('Passage number must be a whole number, or empty.');
+    if(d.map&&!safeUrl(d.map))return fail('The map link must be a web address (https://…).');
+    let b=null;
+    if(d.boxId){
+      b=S.boxes.get(d.boxId);
+      if(!b)return fail('That box no longer exists.');
+      if(d.slot){
+        const m=/^([A-Z])(\d{1,2})$/.exec(d.slot);
+        if(!m||m[1].charCodeAt(0)-65>=b.rows||+m[2]<1||+m[2]>b.cols)return fail('Slot '+d.slot+' does not exist in '+b.name+' (rows A–'+String.fromCharCode(64+b.rows)+', columns 1–'+b.cols+').');
+        d.slot=m[1]+(+m[2]);
+        const occ=b.slots?.[d.slot];
+        if(occ&&occ.n!==d.name&&!(it&&it.boxId===d.boxId&&it.slot===d.slot))return fail('Slot '+d.slot+' already holds "'+occ.n+'". Pick another slot.');
+      }
+    }else d.slot='';
+    const o=it?JSON.parse(JSON.stringify(it)):{id:uid()};
+    const{mk,...rest}=d;Object.assign(o,rest,{updated:Date.now()});
+    if(b&&d.slot&&mk&&!b.slots?.[d.slot]){
+      const bb=JSON.parse(JSON.stringify(b));bb.slots=bb.slots||{};
+      bb.slots[d.slot]={n:d.name,c:[d.type,d.res].filter(Boolean).join(', '),o:LS.get('owner',''),d:todayStr()};bb.updated=Date.now();
+      save('boxes',bb);
+    }
+    calcStale=true;save('strains',o);
+  });
+}
+
+/* ---------- antibody log ---------- */
+const ABAPP=['Western blot','Immunofluorescence','Immunohistochemistry','Immunoprecipitation','ELISA','Flow cytometry','Other'];
+const ABRES={worked:['ok','Worked'],partly:['mid','Partly'],failed:['bad','Failed']};
+let abF='all',abQ='';
+const abItems=()=>[...S.abs.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{numeric:true}));
+const abMatch=(it,q,f)=>(f==='all'||it.kind===f)&&(!q||[it.name,it.target,it.host,it.conj,it.brand,it.cat,it.lot,it.notes,(it.conds||[]).map(c=>[c.app,c.dil,c.block,c.sample,c.note].join(' ')).join(' ')].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+function abBest(it){
+  const w=(it.conds||[]).filter(c=>c.res==='worked'),seen=new Set(),out=[];
+  for(const c of w){if(seen.has(c.app))continue;seen.add(c.app);out.push(`${c.app} ${c.dil||'?'}${c.block?' in '+c.block:''}`)}
+  return out;
+}
+function abCard(it){
+  const best=abBest(it),st=it.stockId&&S.stock.get(it.stockId);
+  return`<div class="card stk"><div class="top"><div><div class="nm">${esc(it.name)}</div>
+  <div class="hint">${[it.target&&'Target: '+it.target,it.kind,it.host&&'host '+it.host,it.conj].filter(Boolean).map(esc).join(' · ')}</div>
+  <div class="hint">${[it.brand,it.cat&&'Cat. '+it.cat,it.lot&&'Lot '+it.lot].filter(Boolean).map(esc).join(' · ')}</div>
+  <div style="margin-top:6px">${best.length?best.map(x=>`<span class="tag ok" style="margin:0 4px 4px 0">${esc(x)}</span>`).join(''):`<span class="hint">${(it.conds||[]).length?'No condition marked as worked yet.':'No conditions recorded yet.'}</span>`}</div>
+  ${st?`<div class="hint" style="margin-top:4px">In Stock: ${esc(st.qty??0)} ${esc(st.unit||'')}</div>`:''}</div></div>
+  <div class="row" style="margin-top:10px"><button data-x="abopen:${esc(it.id)}">Details</button><button data-x="abcadd:${esc(it.id)}">Add condition</button></div></div>`;
+}
+function abListHtml(){
+  const l=abItems().filter(it=>abMatch(it,abQ,abF));
+  return l.length?l.map(abCard).join(''):`<div class="empty">${abQ||abF!=='all'?'No antibodies match.':'No antibodies yet. Press New antibody, then add the conditions you tried.'}</div>`;
+}
+function vAntibodies(){
+  const all=abItems(),cnt=k=>k==='all'?all.length:all.filter(x=>x.kind===k).length;
+  return`<div class="row"><h2 style="margin-right:auto">Antibodies</h2><button class="pri" data-x="abnew:">New antibody</button></div>
+  <p class="hint">What you used, at which dilution and in which blocking buffer, and whether it worked.</p>
+  <div class="pills">${['all','Primary','Secondary'].map(k=>`<button data-x="abf:${k}"${abF===k?' class="on"':''}>${k==='all'?'All':k} (${cnt(k)})</button>`).join('')}</div>
+  <input id="ab-q" type="search" value="${esc(abQ)}" placeholder="Search name, target, supplier, catalog no., lot" aria-label="Search antibodies">
+  <div id="ab-list">${abListHtml()}</div>${syncNote()}`;
+}
+function abDialog(it,draft,err){
+  const v=draft||it||{kind:'Primary'},brands=[...new Set(stItems().map(x=>x.brand).filter(Boolean))];
+  const f=(id,l,val,ph,ex='')=>`<label for="${id}">${l}</label><input id="${id}" value="${esc(val)}" placeholder="${esc(ph||'')}" ${ex}>`;
+  dialog(`<h3>${it?'Edit antibody':'New antibody'}</h3>${err?`<p class="out err" style="margin:8px 0">${esc(err)}</p>`:''}<form>
+  ${f('ab-n','Antibody name or clone',v.name,'e.g. anti-GAPDH (14C10)','required')}
+  ${f('ab-tg','Target',v.target,'e.g. GAPDH, phospho-ERK1/2')}
+  <div class="grid2"><div><label for="ab-k">Type</label><select id="ab-k"><option${v.kind==='Primary'?' selected':''}>Primary</option><option${v.kind==='Secondary'?' selected':''}>Secondary</option></select></div><div>${f('ab-h','Host species',v.host,'e.g. rabbit, mouse','list="ab-hl"')}<datalist id="ab-hl">${['rabbit','mouse','goat','rat','donkey','sheep','chicken'].map(x=>`<option value="${x}">`).join('')}</datalist></div></div>
+  ${f('ab-cj','Conjugate (optional)',v.conj,'e.g. HRP, Alexa Fluor 488')}
+  ${stItems().length?`<label for="ab-st">Copy supplier details from the Stock tab</label><select id="ab-st"><option value="">Not linked</option>${stItems().map(s=>`<option value="${esc(s.id)}"${s.id===v.stockId?' selected':''}>${esc(s.name)}${s.brand?' ('+esc(s.brand)+')':''}</option>`).join('')}</select>`:''}
+  ${f('ab-b','Supplier',v.brand,'e.g. Cell Signaling, Abcam','list="ab-bl"')}<datalist id="ab-bl">${brands.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>
+  <div class="grid2"><div>${f('ab-c','Catalog number',v.cat,'')}</div><div>${f('ab-l','Lot number',v.lot,'')}</div></div>
+  ${f('ab-w','Supplier website or datasheet link',v.web,'','inputmode="url" autocapitalize="none"')}
+  <label for="ab-x">Notes</label><textarea id="ab-x" style="min-height:60px" placeholder="e.g. aliquoted, store at −20 °C, cross-reacts with …">${esc(v.notes)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,fm=>{
+    const g=i=>fm.querySelector(i)?.value.trim()??'';
+    const d={name:g('#ab-n'),target:g('#ab-tg'),kind:g('#ab-k'),host:g('#ab-h'),conj:g('#ab-cj'),stockId:g('#ab-st'),brand:g('#ab-b'),cat:g('#ab-c'),lot:g('#ab-l'),web:g('#ab-w'),notes:g('#ab-x')};
+    if(d.web&&!safeUrl(d.web)){setTimeout(()=>abDialog(it,d,'The website must be a web address (https://…).'),0);return}
+    const o=it?JSON.parse(JSON.stringify(it)):{id:uid(),conds:[]};
+    Object.assign(o,d,{updated:Date.now()});calcStale=true;save('abs',o);
+  });
+}
+function abDetail(id){
+  const it=S.abs.get(id);if(!it)return;
+  const st=it.stockId&&S.stock.get(it.stockId),wu=safeUrl(it.web);
+  const rows=[['Target',it.target],['Type',it.kind],['Host',it.host],['Conjugate',it.conj],['Supplier',it.brand],['Catalog number',it.cat],['Lot',it.lot],['Datasheet',wu?`<a class="ext" href="${esc(wu)}" target="_blank" rel="noopener noreferrer">${esc(it.web)}</a>`:''],['In Stock',st?(st.qty??0)+' '+(st.unit||'')+(st.exp?' · expires '+st.exp:'')+(st.loc?' · '+st.loc:''):''],['Notes',it.notes]].filter(r=>r[1]);
+  const cs=[...(it.conds||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  dialog(`<h3>${esc(it.name)}</h3><table class="mix"><tbody>${rows.map(([k,v])=>`<tr><td>${k}</td><td style="white-space:pre-wrap">${k==='Datasheet'?v:esc(v)}</td></tr>`).join('')}</tbody></table>
+  <div class="sec">Conditions tried</div>${cs.length?cs.map(c=>`<div class="card" style="margin:8px 0"><div class="row"><b style="flex:1">${esc(c.app)}: ${esc(c.dil||'dilution not recorded')}</b>${c.res?`<span class="tag ${ABRES[c.res][0]}">${ABRES[c.res][1]}</span>`:''}</div>
+  <div class="hint">${[c.block&&'Blocking: '+c.block,c.inc&&'Incubation: '+c.inc,c.sample&&'Sample: '+c.sample,c.date].filter(Boolean).map(esc).join(' · ')}</div>${c.note?`<div style="white-space:pre-wrap">${esc(c.note)}</div>`:''}
+  <div class="row" style="margin-top:6px"><button class="ghost" data-x="abcedit:${esc(id)}:${esc(c.id)}">Edit</button><button class="ghost" style="color:var(--red)" data-x="abcdel:${esc(id)}:${esc(c.id)}">Delete</button></div></div>`).join(''):'<p class="hint">Nothing yet.</p>'}
+  <div class="row" style="margin-top:14px"><button class="tape" data-x="abcadd:${esc(id)}">Add condition</button><button data-x="abedit:${esc(id)}">Edit antibody</button><button class="ghost" style="color:var(--red)" data-x="abdel:${esc(id)}">Delete</button><button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+}
+function abCondDialog(id,c,draft,err){
+  const it=S.abs.get(id);if(!it)return;
+  const v=draft||c||{app:LS.get('abapp','Western blot'),res:'worked',date:todayStr()};
+  const blocks=['5% milk in TBST','5% BSA in TBST','3% BSA in PBS','5% milk in PBST','5% goat serum in PBS','1% BSA in PBS'];
+  dialog(`<h3>${c?'Edit condition':'Add condition'} · ${esc(it.name)}</h3>${err?`<p class="out err" style="margin:8px 0">${esc(err)}</p>`:''}<form>
+  <label for="ac-a">Application</label><select id="ac-a">${ABAPP.map(k=>`<option${k===v.app?' selected':''}>${k}</option>`).join('')}</select>
+  <div class="grid2"><div><label for="ac-d">Dilution</label><input id="ac-d" value="${esc(v.dil)}" placeholder="e.g. 1:1000" required></div><div><label for="ac-i">Incubation</label><input id="ac-i" value="${esc(v.inc)}" placeholder="e.g. overnight, 4 °C"></div></div>
+  <label for="ac-b">Blocking buffer</label><input id="ac-b" list="ac-bl" value="${esc(v.block)}" placeholder="e.g. 5% milk in TBST"><datalist id="ac-bl">${blocks.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  <label for="ac-s">Sample or cell type</label><input id="ac-s" value="${esc(v.sample)}" placeholder="e.g. HEK293T lysate, 20 µg">
+  <label>Result</label><div class="seg">${Object.entries(ABRES).map(([k,[,l]],i)=>`<input type="radio" name="acr" id="acr${i}" value="${k}"${v.res===k?' checked':''}><label for="acr${i}">${l}</label>`).join('')}</div>
+  <label for="ac-n">Note</label><textarea id="ac-n" style="min-height:60px" placeholder="e.g. band at 37 kDa, some background, try less antibody">${esc(v.note)}</textarea>
+  <label for="ac-dt">Date</label><input id="ac-dt" type="date" value="${esc(v.date)}">
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,fm=>{
+    const g=i=>fm.querySelector(i).value.trim();
+    const d={app:g('#ac-a'),dil:g('#ac-d'),inc:g('#ac-i'),block:g('#ac-b'),sample:g('#ac-s'),res:fm.querySelector('[name=acr]:checked')?.value||'worked',note:g('#ac-n'),date:g('#ac-dt')||todayStr()};
+    LS.set('abapp',d.app);
+    upd2('abs',id,o=>{o.conds=o.conds||[];if(c){const k=o.conds.findIndex(x=>x.id===c.id);if(k>=0)o.conds[k]={...d,id:c.id}}else o.conds.push({...d,id:uid()})});
+    calcStale=true;setTimeout(()=>abDetail(id),0);
+  });
+}
+
+/* ---------- qPCR helper ---------- */
+const QDEF={samples:'Control\nTreated 1\nTreated 2',genes:'GAPDH\nTarget gene',reps:'3',ntc:true,refs:[],cal:'',ct:'',method:'livak',log:false,eff:{},cStart:'1',cFac:'10',cText:'',cGene:''};
+let qs=Object.assign({},QDEF,LS.get('qpcr',{}));
+const qSave=()=>LS.set('qpcr',qs);
+const qList=t=>[...new Set(String(t||'').split('\n').map(x=>x.trim()).filter(Boolean))];
+const qNames=()=>({samples:qList(qs.samples).filter(x=>x.toLowerCase()!=='ntc'),genes:qList(qs.genes)});
+const qCol=i=>`hsl(${(i*67+210)%360} 55% 36%)`;
+function qPlateHtml(lay,N){
+  if(lay.err)return`<div class="out err">${esc(lay.err)}</div>`;
+  const W=lay.wells,rows=Math.max(1,Math.ceil(W.length/12));
+  let g='<div class="hd"></div>'+Array.from({length:12},(_,c)=>`<div class="hd">${c+1}</div>`).join('');
+  for(let r=0;r<rows;r++){
+    g+=`<div class="hd">${String.fromCharCode(65+r)}</div>`;
+    for(let c=0;c<12;c++){
+      const w=W[r*12+c];
+      if(!w){g+='<div class="cell"></div>';continue}
+      const si=w.sample==='NTC'?'N':N.samples.indexOf(w.sample)+1;
+      g+=`<div class="cell" title="${esc(w.id+': '+w.gene+', '+w.sample)}" style="display:grid;place-items:center;background:${qCol(N.genes.indexOf(w.gene))};color:#fff;border-color:transparent">${si}</div>`;
+    }
+  }
+  return`<div class="gbox" style="grid-template-columns:22px repeat(12,minmax(0,1fr))" role="img" aria-label="Plate layout">${g}</div>
+  <div class="legend">Colour = gene, number = sample, N = no-template control. ${N.genes.map((x,i)=>`<span style="color:${qCol(i)};font-weight:700">■</span> ${esc(x)}`).join(' &nbsp; ')}</div>
+  <div class="legend">${N.samples.map((s,i)=>`${i+1} = ${esc(s)}`).join(' · ')}. Each gene starts on a new row, replicates sit next to each other. ${W.filter(Boolean).length} wells.</div>
+  <div class="row" style="margin-top:8px"><button data-copytxt="${esc(W.filter(Boolean).map(w=>[w.id,w.gene,w.sample,w.rep].join('\t')).join('\n'))}">Copy well list</button></div>`;
+}
+function niceMax(v){if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+function qChart(rows,tgts,samples,logY,calName){
+  const W=640,H=300,L=52,R=12,T=14,B=samples.length>5?84:62,pw=W-L-R,ph=H-T-B;
+  const val=v=>logY?Math.log2(v):v;
+  let lo=0,hi=0;
+  for(const r of rows){if(r.fold==null)continue;for(const v of[r.fold,r.lo,r.hi])if(v>0&&isFinite(v)){hi=Math.max(hi,val(v));lo=Math.min(lo,val(v))}}
+  if(hi===0&&lo===0)hi=1;
+  let step;
+  if(logY){hi=Math.max(1,Math.ceil(hi));lo=lo<0?-Math.ceil(-lo):0;step=hi-lo>8?2:1}
+  else{hi=niceMax(hi*1.08);step=niceMax(hi/5)}
+  const y=v=>T+ph*(hi-v)/(hi-lo),gw=pw/samples.length,bw=Math.min(40,gw*.8/tgts.length);
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:640px" role="img" aria-label="Fold change by sample">`;
+  for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" style="font-size:11px;fill:var(--mute)">${logY?v:+v.toPrecision(3)}</text>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" style="stroke:var(--ink)"/>`;
+  if(!logY&&hi>1)s+=`<line x1="${L}" x2="${W-R}" y1="${y(1)}" y2="${y(1)}" style="stroke:var(--mute);stroke-dasharray:4 3"/>`;
+  s+=`<text x="12" y="${T+ph/2}" transform="rotate(-90 12 ${T+ph/2})" text-anchor="middle" style="font-size:11px;fill:var(--mute)">${logY?'log2 fold change':'Fold change'} vs ${esc(calName)}</text>`;
+  samples.forEach((sm,si)=>{
+    const x0=L+si*gw+(gw-bw*tgts.length)/2,lx=L+si*gw+gw/2;
+    s+=samples.length>5?`<text transform="translate(${lx} ${H-B+14}) rotate(-35)" text-anchor="end" style="font-size:11px;fill:var(--ink)">${esc(sm.slice(0,16))}</text>`:`<text x="${lx}" y="${H-B+16}" text-anchor="middle" style="font-size:11px;fill:var(--ink)">${esc(sm.slice(0,14))}</text>`;
+    tgts.forEach((t,ti)=>{
+      const r=rows.find(q=>q.gene===t&&q.sample===sm);if(!r||r.fold==null||!(r.fold>0))return;
+      const x=x0+ti*bw,y1=y(val(r.fold)),y0=y(0);
+      s+=`<rect x="${x+1}" y="${Math.min(y0,y1)}" width="${Math.max(1,bw-2)}" height="${Math.abs(y0-y1)}" style="fill:${tgts.length>1?qCol(ti):'var(--blue)'}"><title>${esc(t+' in '+sm+': '+fmtN(r.fold))}</title></rect>`;
+      if(r.lo>0&&r.hi>0){const cx=x+bw/2;s+=`<path d="M${cx} ${y(val(r.lo))}V${y(val(r.hi))}M${cx-4} ${y(val(r.lo))}H${cx+4}M${cx-4} ${y(val(r.hi))}H${cx+4}" style="stroke:var(--ink);fill:none"/>`}
+    });
+  });
+  s+='</svg>';
+  if(tgts.length>1)s+=`<div class="legend">${tgts.map((t,i)=>`<span style="color:${qCol(i)};font-weight:700">■</span> ${esc(t)}`).join(' &nbsp; ')}</div>`;
+  return s;
+}
+function qOptsHtml(){
+  const N=qNames(),refs=qs.refs.filter(g=>N.genes.includes(g));
+  const cal=N.samples.includes(qs.cal)?qs.cal:N.samples[0]||'';
+  const usedGenes=N.genes;
+  return`<label>Housekeeping (reference) gene${refs.length>1?'s':''}</label><p class="hint" style="margin:0 0 4px">Tick one or more. With several, their mean Ct is used (the geometric mean of their expression).</p>
+  <div class="row">${N.genes.map(g=>`<label class="chk" style="min-height:40px"><input type="checkbox" data-qref="${esc(g)}"${refs.includes(g)?' checked':''}> ${esc(g)}</label>`).join('')||'<span class="hint">Add genes in step 1.</span>'}</div>
+  <label for="qp-cal">Calibrator (control sample = 1)</label><select id="qp-cal" data-q="cal">${N.samples.map(s=>`<option${s===cal?' selected':''}>${esc(s)}</option>`).join('')}</select>
+  <label for="qp-m">Method</label><select id="qp-m" data-q="method"><option value="livak"${qs.method==='livak'?' selected':''}>2^−ΔΔCt (Livak): assumes about 100% efficiency for all genes</option><option value="pfaffl"${qs.method==='pfaffl'?' selected':''}>Efficiency-corrected (Pfaffl): uses each gene's efficiency</option></select>
+  ${qs.method==='pfaffl'?`<p class="hint" style="margin:8px 0 0">Efficiency in % per gene (from the standard curve below, 100 = perfect doubling).</p><div class="grid2">${usedGenes.map(g=>`<div><label>${esc(g)}</label><input data-qe="${esc(g)}" inputmode="decimal" value="${esc(qs.eff[g]??'')}" placeholder="e.g. 95"></div>`).join('')}</div>`:''}
+  <label class="chk"><input type="checkbox" data-q="log"${qs.log?' checked':''}> Show chart on a log2 scale</label>`;
+}
+function qResults(){
+  const N=qNames(),lay=qLayout(N.samples,N.genes,+qs.reps||3,qs.ntc);
+  if(lay.err)return{N,lay};
+  const pc=parseCts(qs.ct,lay.wells),{d,ntc}=qData(lay.wells,pc.out);
+  return{N,lay,pc,d,ntc};
+}
+function qResHtml(R){
+  if(R.lay.err)return'';
+  const{N,pc,d,ntc}=R,refs=qs.refs.filter(g=>N.genes.includes(g)),cal=N.samples.includes(qs.cal)?qs.cal:N.samples[0];
+  if(!pc.out.size)return`<div class="out err">Paste your Ct values in step 2.</div>`;
+  if(!refs.length)return`<div class="out err">Tick at least one reference gene.</div>`;
+  const tgts=N.genes.filter(g=>!refs.includes(g));
+  if(!tgts.length)return`<div class="out err">Add a target gene in step 1: all genes are ticked as reference.</div>`;
+  if(qs.method==='pfaffl'){const miss=[...refs,...tgts].filter(g=>!(parseNum(qs.eff[g])>0));if(miss.length)return`<div class="out err">Enter the efficiency in % for: ${esc(miss.join(', '))}.</div>`}
+  const eff={};for(const g of N.genes)eff[g]=parseNum(qs.eff[g]);
+  const rows=qCalc(d,{refs,cal,tgts,samples:N.samples,method:qs.method,eff});
+  const fm=x=>x==null||!isFinite(x)?'–':fmtN(+x.toFixed(2));
+  const warns=[];
+  if(pc.extra)warns.push(pc.extra+' more Ct value'+(pc.extra>1?'s were':' was')+' pasted than the layout has wells. The extra values were ignored.');
+  if(pc.bad.length)warns.push('Not in the layout: '+pc.bad.slice(0,6).join(', ')+'.');
+  const nWells=R.lay.wells.filter(Boolean).length;
+  if(pc.out.size<nWells)warns.push(pc.out.size+' of '+nWells+' wells have a value. Missing or undetermined wells are left out.');
+  for(const g of N.genes){const a=ntc[g];if(a&&a.length){const m=qMean(a),sm=Object.values(d[g]||{}).flat();const gap=sm.length?m-Math.min(...sm):null;warns.push(`No-template control for ${g} shows a Ct (${m.toFixed(1)})${gap!=null?', '+gap.toFixed(1)+' cycles after your earliest sample':''}. As a rule of thumb a gap under about 5 cycles points to contamination or primer-dimer: check the melt curve.`)}}
+  if(qs.method==='livak'){const e=[...refs,...tgts].map(g=>parseNum(qs.eff[g])).filter(x=>x>0);if(e.length>1&&Math.max(...e)-Math.min(...e)>10)warns.push('The efficiencies you entered differ by more than 10 points between genes. The 2^−ΔΔCt method needs about equal efficiencies (Livak & Schmittgen 2001): consider the efficiency-corrected method.')}
+  if(qs.method==='livak'&&!Object.keys(qs.eff).some(g=>parseNum(qs.eff[g])>0))warns.push('This method assumes all primer pairs work at about 100% efficiency. Check each pair with a standard curve (step 4) before you trust small fold changes.');
+  const flat=rows.filter(r=>r.fold!=null).map(r=>[r.gene,r.sample,r.Tm.toFixed(2),r.Rm.toFixed(2),r.dct.toFixed(2),r.ddct.toFixed(2),r.fold.toFixed(3),r.lo!=null?r.lo.toFixed(3):'',r.hi!=null?r.hi.toFixed(3):''].join('\t'));
+  const csv=['Gene\tSample\tCt target\tCt reference\tdCt\tddCt\tFold\tLow\tHigh',...flat].join('\n');
+  const means=N.genes.map(g=>`<tr><td>${esc(g)}${refs.includes(g)?' <span class="tag grp">reference</span>':''}</td>${N.samples.map(s=>{const a=(d[g]||{})[s]||[],sd=qSD(a);return`<td class="num">${a.length?qMean(a).toFixed(2):'–'}${a.length>1?`<div class="hint">±${sd.toFixed(2)}${sd>0.3?' <span class="tag bad">high</span>':''}</div>`:''}</td>`}).join('')}</tr>`).join('');
+  return`${warns.length?`<ul class="chk3" style="margin-bottom:10px">${warns.map(w=>`<li><span class="tag mid">Note</span><span>${esc(w)}</span></li>`).join('')}</ul>`:''}
+  ${tgts.map(t=>`<h3 style="margin:14px 0 4px">${esc(t)} relative to ${esc(cal)}, normalised to ${esc(refs.join(' + '))}</h3><table class="mix"><thead><tr><th>Sample</th><th class="num">ΔCt</th><th class="num">ΔΔCt</th><th class="num">Fold change</th></tr></thead><tbody>${rows.filter(r=>r.gene===t).map(r=>r.fold==null?`<tr><td>${esc(r.sample)}</td><td colspan="3" class="hint">${esc(r.miss)}</td></tr>`:`<tr><td>${esc(r.sample)}${r.warn.length?`<div class="hint">${esc(r.warn.join('; '))}</div>`:''}</td><td class="num">${fm(r.dct)}</td><td class="num">${fm(r.ddct)}</td><td class="num tot">${fm(r.fold)}${r.lo!=null?`<div class="hint">${fm(r.lo)} to ${fm(r.hi)}</div>`:''}</td></tr>`).join('')}</tbody></table>`).join('')}
+  <div style="margin-top:12px">${qChart(rows,tgts,N.samples,qs.log,cal)}</div>
+  <p class="hint" style="margin:6px 0">${qs.method==='livak'?'Range = 2^−(ΔΔCt ± SD), where SD = √(SD target² + SD reference²) of the replicate Ct values (Livak & Schmittgen 2001). It is asymmetric because Ct is on a log scale. Bars show the ratio; whiskers show the range.':'Efficiency-corrected ratio after Pfaffl (2001): (E target)^(ΔCt target) ÷ (E reference)^(ΔCt reference), ΔCt = control − sample. No error range is shown for this method.'} Replicates are averaged first. Technical replicates show pipetting precision, not biological variation: use independent biological samples before you draw conclusions.</p>
+  <details class="card"><summary>Mean Ct per sample</summary><div style="overflow-x:auto"><table class="mix"><thead><tr><th>Gene</th>${N.samples.map(s=>`<th class="num">${esc(s)}</th>`).join('')}</tr></thead><tbody>${means}</tbody></table></div></details>
+  <div class="row"><button data-copytxt="${esc(csv)}">Copy results table</button></div>`;
+}
+function qCurveHtml(){
+  const start=parseNum(qs.cStart),fac=parseNum(qs.cFac);
+  if(!String(qs.cText).trim())return`<div class="out err">Paste one line per dilution level, most concentrated first.</div>`;
+  if(!(start>0)||!(fac>1))return`<div class="out err">The top amount must be above 0 and the dilution factor above 1.</div>`;
+  const pc=parseCurve(qs.cText,start,fac);let c;
+  try{c=stdCurve(pc.pts)}catch(e){return`<div class="out err">${esc(e.message)}</div>`}
+  const eP=c.E*100,ck=[];
+  if(eP>=90&&eP<=110)ck.push({l:'ok',t:'Efficiency '+eP.toFixed(1)+'% is within the commonly accepted 90–110% (slope between about −3.6 and −3.1).'});
+  else if(eP>110)ck.push({l:'warn',t:'Efficiency above 110%: usually inhibitors in the more concentrated samples, pipetting errors or non-specific products (primer-dimer). Check the melt curve and drop the most concentrated points if they are flattened.'});
+  else ck.push({l:'warn',t:'Efficiency below 90%: check primer design, annealing temperature and Mg²⁺, and whether the template is degraded or the dilutions are accurate.'});
+  if(c.r2<0.99)ck.push({l:'warn',t:'R² '+c.r2.toFixed(4)+' is below 0.99. Look for an outlier or a pipetting error in the dilution series.'});else ck.push({l:'ok',t:'R² is 0.99 or higher.'});
+  if(c.levels<5)ck.push({l:'info',t:'Only '+c.levels+' dilution level'+(c.levels>1?'s':'')+': five or more levels over several log steps give a more reliable slope.'});
+  const xs=pc.pts.map(p=>p.x),ys=pc.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys)-1,y1=Math.max(...ys)+1;
+  const W=420,H=240,L=44,R=10,T=10,B=34,X=x=>L+(x-x0)/((x1-x0)||1)*(W-L-R),Y=y=>T+(y1-y)/(y1-y0)*(H-T-B);
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:420px" role="img" aria-label="Standard curve">`;
+  for(let v=Math.ceil(y0/2)*2;v<=y1;v+=2)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${L-5}" y="${Y(v)+4}" text-anchor="end" style="font-size:10px;fill:var(--mute)">${v}</text>`;
+  for(const r of pc.rows)s+=`<text x="${X(Math.log10(r.q))}" y="${H-B+14}" text-anchor="middle" style="font-size:10px;fill:var(--mute)">${esc(fmtN(Math.log10(r.q)))}</text>`;
+  s+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle" style="font-size:10px;fill:var(--mute)">log10 amount</text><text x="10" y="${T+(H-T-B)/2}" transform="rotate(-90 10 ${T+(H-T-B)/2})" text-anchor="middle" style="font-size:10px;fill:var(--mute)">Ct</text>`;
+  s+=`<line x1="${X(x0)}" y1="${Y(c.icpt+c.slope*x0)}" x2="${X(x1)}" y2="${Y(c.icpt+c.slope*x1)}" style="stroke:var(--ink)"/>`;
+  for(const p of pc.pts)s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" style="fill:var(--blue)"/>`;
+  s+='</svg>';
+  const N=qNames();
+  return`<table class="mix"><tbody><tr><td>Slope</td><td class="num">${c.slope.toFixed(3)}</td></tr><tr><td>Intercept (Ct at 1 unit)</td><td class="num">${c.icpt.toFixed(2)}</td></tr><tr><td>R²</td><td class="num">${c.r2.toFixed(4)}</td></tr><tr><td>Efficiency</td><td class="num tot">${eP.toFixed(1)} %</td></tr></tbody></table>${checkList(ck)}${s}
+  <p class="hint" style="margin:6px 0">Efficiency = 10^(−1/slope) − 1. A slope of −3.32 means 100% (doubling every cycle). The line is fitted to ${c.n} individual Ct values.</p>
+  ${N.genes.length?`<div class="row"><select id="qc-use" aria-label="Gene" style="width:auto">${N.genes.map(g=>`<option${g===qs.cGene?' selected':''}>${esc(g)}</option>`).join('')}</select><button data-x="qeff:${eP.toFixed(1)}">Use this efficiency for the gene</button></div>`:''}`;
+}
+function qSavedHtml(){
+  const l=[...S.qruns.values()].sort((a,b)=>(b.t||0)-(a.t||0));
+  return`<div class="row"><input id="qp-name" placeholder="Name, e.g. HEK293 + drug, 16 Dec" style="flex:1" aria-label="Analysis name"><button data-x="qsave:">Save this analysis</button></div>${l.length?l.map(x=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row"><b style="flex:1">${esc(x.name)}</b><span class="hint">${esc(when(x.t))}</span></div><div class="row"><button data-x="qload:${esc(x.id)}">Open</button><button class="ghost" style="color:var(--red)" data-x="qdel:${esc(x.id)}">Delete</button></div></div>`).join(''):'<p class="hint">Saved analyses appear here.</p>'}`;
+}
+function vQpcr(){
+  const ta=(k,id,l,ph,h)=>`<label for="${id}">${l}</label><textarea id="${id}" class="seq" data-q="${k}" spellcheck="false" autocomplete="off" placeholder="${ph||''}" style="min-height:${h||90}px">${esc(qs[k])}</textarea>`;
+  return`<h2>qPCR helper</h2><p class="hint">Plan the plate, paste the Ct values from your cycler, and get fold changes with the 2^−ΔΔCt method. Check each primer pair with a standard curve.</p>
+  <details class="card" open><summary>1. Plate layout</summary>${ta('samples','qp-s','Samples, one per line','',80)}${ta('genes','qp-g','Genes, one per line (include your housekeeping gene)','',80)}
+  <div class="grid2"><div><label for="qp-r">Replicates</label><select id="qp-r" data-q="reps">${[2,3,4].map(n=>`<option${String(n)===String(qs.reps)?' selected':''}>${n}</option>`).join('')}</select></div><label class="chk" style="align-self:end"><input type="checkbox" data-q="ntc"${qs.ntc?' checked':''}> No-template control per gene</label></div><div id="qp-plate"></div></details>
+  <details class="card" open><summary>2. Paste Ct values</summary><p class="hint" style="margin:0">Either one value per line in the order of the well list (empty wells skipped), or lines like <code>A1 22.31</code> (well, then Ct). Undetermined, N/A or empty values are left out. Separate columns with spaces or tabs, and use a point or a comma as decimal sign.</p>${ta('ct','qp-ct','Ct values','A1\t22.31\nA2\t22.40\nA3\t22.28',130)}<div class="hint" id="qp-ctinfo"></div></details>
+  <details class="card" open><summary>3. Fold change (ΔΔCt)</summary><div id="qp-opts">${qOptsHtml()}</div><div id="qp-res" style="margin-top:12px"></div></details>
+  <details class="card"><summary>4. Primer efficiency (standard curve)</summary><p class="hint" style="margin:0">Run a dilution series of one template (cDNA or plasmid) with the same primers. One line per dilution level, most concentrated first, with the Ct of each replicate. To give the amounts yourself write <code>amount | Ct Ct Ct</code>.</p>
+  <div class="grid2"><div><label for="qc-s">Top amount</label><input id="qc-s" data-q="cStart" inputmode="decimal" value="${esc(qs.cStart)}"></div><div><label for="qc-f">Dilution factor per step</label><input id="qc-f" data-q="cFac" inputmode="decimal" value="${esc(qs.cFac)}"></div></div>
+  <label for="qc-g">Primer pair or gene (optional)</label><input id="qc-g" data-q="cGene" value="${esc(qs.cGene)}" list="qc-gl"><datalist id="qc-gl">${qNames().genes.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
+  ${ta('cText','qc-t','Ct values per level','15.1 15.2 15.1\n18.5 18.4 18.5\n21.7 21.8 21.7',110)}<div id="qp-cur" style="margin-top:12px"></div></details>
+  <details class="card"><summary>Saved analyses</summary><div id="qp-saved">${qSavedHtml()}</div></details>
+  <p class="hint">Method references: Livak &amp; Schmittgen, Methods 25:402 (2001), for 2^−ΔΔCt and the error range. Pfaffl, Nucleic Acids Res 29:e45 (2001), for the efficiency-corrected ratio. Efficiency from the standard curve slope as E = 10^(−1/slope) − 1; 90 to 110% is the usual acceptance range, but check the limits your lab or journal uses. This tool does not replace your cycler software's QC (melt curve, baseline and threshold settings).</p>`;
+}
+function qRun(k){
+  if(!$('#qp-plate'))return;
+  const R=qResults();
+  const layKeys=['samples','genes','reps','ntc',undefined,'ct'];
+  if(layKeys.includes(k)||k==='all'){$('#qp-plate').innerHTML=qPlateHtml(R.lay,R.N)}
+  if(k==='samples'||k==='genes'||k==='method'||k==='all'){
+    const hf=document.activeElement?.id;$('#qp-opts').innerHTML=qOptsHtml();if(hf)$('#'+hf)?.focus?.();
+    if($('#qc-gl'))$('#qc-gl').innerHTML=R.N.genes.map(g=>`<option value="${esc(g)}">`).join('');
+  }
+  if(!R.lay.err){
+    const n=R.lay.wells.filter(Boolean).length;
+    $('#qp-ctinfo').textContent=qs.ct.trim()?R.pc.out.size+' of '+n+' wells read.':'';
+  }else $('#qp-ctinfo').textContent='';
+  $('#qp-res').innerHTML=R.lay.err?'':qResHtml(R);
+  $('#qp-cur').innerHTML=qCurveHtml();
+}
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset?.q!==undefined){
+    const k=t.dataset.q;qs[k]=t.type==='checkbox'?t.checked:t.value;qSave();qRun(k);
+  }else if(t.dataset?.qe!==undefined){qs.eff[t.dataset.qe]=t.value;qSave();const R=qResults();$('#qp-res').innerHTML=R.lay.err?'':qResHtml(R)}
+  else if(t.dataset?.qref!==undefined){
+    const g=t.dataset.qref;qs.refs=t.checked?[...new Set([...qs.refs,g])]:qs.refs.filter(x=>x!==g);qSave();
+    const R=qResults();$('#qp-res').innerHTML=R.lay.err?'':qResHtml(R);
+  }
+});
+
+/* ---------- sequence check ---------- */
+const sq={ref:'',read:'',ts:'0',te:'0',cds:''};let sqHtml='';
+function sqAlignHtml(res,ref,qseq){
+  const ops=res.ops;let rp=res.rs,L1='',L2='',L3='';const blocks=[];
+  const flush=pos=>{if(L1)blocks.push({pos,a:L1,m:L2,b:L3});L1=L2=L3=''};
+  let startPos=rp+1;
+  ops.forEach(o=>{
+    if(!L1)startPos=rp+1;
+    const mid=o.t==='M'?'|':o.t==='X'?'*':o.t==='N'?'n':' ';
+    L1+=o.t==='X'||o.t==='I'||o.t==='D'?`<b>${o.a}</b>`:o.a;L3+=o.t==='X'||o.t==='I'||o.t==='D'?`<b>${o.b}</b>`:o.b;L2+=mid;
+    if(o.t!=='I')rp++;
+    if(L2.length>=60)flush(startPos);
+  });
+  flush(startPos);
+  return`<div class="aln">${blocks.map(b=>{const lab=String(b.pos).padStart(6);return`Ref ${lab} ${b.a}\n${' '.repeat(11)}${b.m}\nRead${' '.repeat(7)}${b.b}`}).join('\n\n')}</div>`;
+}
+function sqRun(){
+  const out=$('#sq-out');if(!out)return;
+  const err=t=>{sqHtml=`<div class="out err">${esc(t)}</div>`;out.innerHTML=sqHtml};
+  const R=cleanDNA(sq.ref),Q=cleanDNA(sq.read);
+  if(!R.seq||!Q.seq)return err('Paste both the expected sequence and the Sanger read.');
+  if(R.odd.length||Q.odd.length)return err('This does not look like DNA: found '+[...R.odd,...Q.odd].join(', ')+'.');
+  const ts=Math.max(0,parseInt(sq.ts)||0),te=Math.max(0,parseInt(sq.te)||0),seg=Q.seq.slice(ts,Q.seq.length-te);
+  if(seg.length<20)return err('The read is too short after trimming (at least 20 bases).');
+  if(R.seq.length<20)return err('The expected sequence is too short.');
+  if(seg.length*R.seq.length>3e7)return err('This is too large to align here ('+seg.length+' × '+R.seq.length+'). Paste only the region of the reference that the read covers, or trim the read.');
+  const cds=parseInt(sq.cds)||0;
+  const f=alignSG(R.seq,seg),r=alignSG(R.seq,rcN(seg)),rev=r.score>f.score,res=rev?r:f,qseq=rev?rcN(seg):seg,segLen=seg.length;
+  const {ev,cnt}=sgEvents(res),cols=res.ops.length,aligned=cnt.M+cnt.X+cnt.N+cnt.I+cnt.D;
+  const idn=cnt.M+cnt.X?cnt.M/(cnt.M+cnt.X)*100:0;
+  if(cnt.M+cnt.X<Math.min(30,segLen/2)||idn<70)return err('The read does not align to this sequence (best match: '+idn.toFixed(0)+'% identity over '+(cnt.M+cnt.X)+' bases). Check that it is the right reference, and try trimming a noisy start and end.');
+  const origPos=k=>rev?ts+(segLen-1-k)+1:ts+k+1,Lraw=Q.seq.length;
+  const edge=k=>{const p=origPos(k);return p<=30||p>Lraw-30};
+  const subs=ev.filter(x=>x.t==='sub'),cod=cds?(()=>{const by=new Map();for(const s of subs){if(s.pos<cds)continue;const c=Math.floor((s.pos-cds)/3);if(!by.has(c))by.set(c,[]);by.get(c).push(s)}const o=new Map();for(const[c,l]of by){const st=cds-1+3*c,cd=R.seq.slice(st,st+3);if(cd.length<3||/N/.test(cd))continue;const mu=cd.split('');for(const s of l)mu[s.pos-1-st]=s.read;const m=mu.join(''),a=trCodon(cd),b=trCodon(m);if(a==='?'||b==='?')continue;for(const s of l)o.set(s.pos,{n:c+1,from:cd,to:m,a,b,kind:a===b?'synonymous':b==='*'?'nonsense (stop gained)':a==='*'?'stop lost':'missense'})}return o})():new Map();
+  const lines=ev.map(x=>{
+    let head,tag='bad',k=x.q;
+    if(x.t==='sub'){head=`Mismatch at reference position <b>${x.pos}</b>: ${x.ref} → ${x.read} (read position ${origPos(x.q)})`;const c=cod.get(x.pos);if(c)head+=`. Codon ${c.n}: ${c.from} → ${c.to}, ${c.a} → ${c.b}, ${c.kind}.`;if(c&&c.kind==='synonymous')tag='mid'}
+    else if(x.t==='ins'){head=`Insertion of ${x.seq.length} nt (${x.seq}) after reference position <b>${x.after}</b> (read position ${origPos(x.q)})`;if(cds&&x.after>=cds)head+=x.seq.length%3?'. Inside the coding sequence: frameshift.':'. Inside the coding sequence: in frame.'}
+    else{head=`Deletion of ${x.seq.length} nt (${x.seq}), reference positions <b>${x.from}${x.to>x.from?'–'+x.to:''}</b> (read position ${origPos(x.q)})`;if(cds&&x.to>=cds)head+=x.seq.length%3?'. Inside the coding sequence: frameshift.':'. Inside the coding sequence: in frame.'}
+    const e=edge(x.q);
+    return`<li><span class="tag ${tag}">${x.t==='sub'?'Mismatch':x.t==='ins'?'Insertion':'Deletion'}</span><span>${head}${e?' <span class="hint">Within 30 bases of a read end, where Sanger reads are often unreliable: check the chromatogram.</span>':''}</span></li>`;
+  });
+  const cov=(res.re-res.rs)/R.seq.length*100;
+  const notes=[];
+  if(cnt.N)notes.push(cnt.N+' read base'+(cnt.N>1?'s are':' is')+' N or ambiguous and counted as neither match nor mismatch. Look at those positions in the chromatogram.');
+  if(res.rs>0)notes.push('Reference positions 1–'+res.rs+' are not covered by the read.');
+  if(res.re<R.seq.length)notes.push('Reference positions '+(res.re+1)+'–'+R.seq.length+' are not covered by the read.');
+  if(res.qs>0||res.qe<qseq.length)notes.push('Read bases outside the aligned part (overhang beyond the reference ends): '+(res.qs+(qseq.length-res.qe))+'.');
+  notes.push('Every difference found here must be confirmed in the chromatogram (.ab1): single low or overlapping peaks are often noise, not mutations. Insertions or deletions in repeats can be placed at either end of the repeat.');
+  sqHtml=`<div class="card"><h3>${ev.length?ev.length+' difference'+(ev.length>1?'s':'')+' found':'No differences found'}</h3>
+  <table class="mix"><tbody><tr><td>Orientation</td><td class="num">${rev?'Reverse complement of the read':'Read as pasted'}</td></tr><tr><td>Aligned to reference</td><td class="num">${res.rs+1}–${res.re} (${cov.toFixed(0)}% of reference)</td></tr><tr><td>Identity of aligned bases</td><td class="num">${idn.toFixed(2)}%</td></tr><tr><td>Mismatches · insertions · deletions</td><td class="num">${cnt.X} · ${cnt.I} · ${cnt.D}</td></tr></tbody></table>
+  ${ev.length?`<ul class="chk3">${lines.join('')}</ul>`:''}${checkList(notes.map(t=>({l:'info',t})))}</div>
+  <div class="card"><h3>Alignment</h3><p class="hint" style="margin:0 0 6px">| match, * mismatch, n ambiguous base, gaps shown as −. Differences are in bold. Reference positions count from 1.</p>${sqAlignHtml(res,R.seq,qseq)}
+  <div class="row" style="margin-top:10px"><button data-copytxt="${esc(ev.map(x=>x.t==='sub'?`Mismatch\t${x.pos}\t${x.ref}>${x.read}`:x.t==='ins'?`Insertion\tafter ${x.after}\t${x.seq}`:`Deletion\t${x.from}-${x.to}\t${x.seq}`).join('\n')||'No differences')}">Copy differences</button></div></div>`;
+  out.innerHTML=sqHtml;
+}
+function vSeq(){
+  const ta=(k,id,l,ph,h)=>`<label for="${id}">${l}</label><textarea id="${id}" class="seq" data-s="${k}" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="${ph}" style="min-height:${h}px">${esc(sq[k])}</textarea>`;
+  return`<h2>Sequence check</h2><p class="hint">Paste your Sanger read and the sequence you expected (plasmid or insert). The read is aligned to it, in either direction, and every mismatch, insertion and deletion is listed.</p>
+  ${ta('ref','sq-ref','Expected sequence','Paste DNA, FASTA is fine',110)}${ta('read','sq-read','Sanger read','Paste the base calls from your sequencing result',110)}
+  <div class="grid2"><div><label for="sq-ts">Trim from read start (bases)</label><input id="sq-ts" data-s="ts" inputmode="numeric" value="${esc(sq.ts)}"></div><div><label for="sq-te">Trim from read end (bases)</label><input id="sq-te" data-s="te" inputmode="numeric" value="${esc(sq.te)}"></div></div>
+  <p class="hint" style="margin:4px 0 0">The first 20 to 50 and the last bases of a Sanger read are often poor. Trim them if the alignment shows many mismatches at the ends.</p>
+  <label for="sq-cds">Coding sequence starts at reference position (optional)</label><input id="sq-cds" data-s="cds" inputmode="numeric" value="${esc(sq.cds)}" placeholder="e.g. 1 if the reference starts with ATG">
+  <div class="row" style="margin:14px 0"><button class="tape" data-x="sqgo:">Align</button></div><div id="sq-out">${sqHtml}</div>
+  <p class="hint">Method: semi-global alignment with affine gap penalties (match +2, mismatch −3, gap open −5, extend −2), free overhangs at both ends, tested in both orientations. Scores matched Biopython's PairwiseAligner in tests. It aligns base calls only, not peak quality.</p>`;
+}
+document.addEventListener('input',e=>{const k=e.target.dataset?.s;if(k!==undefined)sq[k]=e.target.value});
+
+/* ---------- handlers: catalog, antibodies, qPCR, sequence ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest?.('[data-x]');if(!el)return;
+  const s=el.dataset.x,i=s.indexOf(':'),act=s.slice(0,i),arg=s.slice(i+1),[a1,a2]=arg.split(':');
+  const confirmDel=(title,fn)=>{$('#dlg').close();dialog(`<h3>${esc(title)}</h3><p class="hint">This cannot be undone.</p><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,fn)};
+  if(act==='cgnew')cgDialog(null);
+  else if(act==='cgedit'){const it=S.strains.get(arg);if(it)cgDialog(it)}
+  else if(act==='cgdel'){const it=S.strains.get(arg);confirmDel('Delete '+(it?.name||'entry')+'?',()=>{calcStale=true;remove('strains',arg)})}
+  else if(act==='cgf'){cgF=arg;calcStale=true;render()}
+  else if(act==='cgp'){upd2('strains',arg,c=>{c.passage=String((parseInt(c.passage)||0)+1);c.pdate=todayStr()});calcStale=true;render()}
+  else if(act==='cgfz'){const it=S.strains.get(arg);if(it&&S.boxes.get(it.boxId)){fzOpen=it.boxId;fzHl=it.slot||'';labTab='freezer';calcStale=true;render();scrollTo(0,0)}}
+  else if(act==='abnew')abDialog(null);
+  else if(act==='abedit'){$('#dlg').close();const it=S.abs.get(arg);if(it)abDialog(it)}
+  else if(act==='abdel'){const it=S.abs.get(arg);confirmDel('Delete '+(it?.name||'antibody')+'?',()=>{calcStale=true;remove('abs',arg)})}
+  else if(act==='abf'){abF=arg;calcStale=true;render()}
+  else if(act==='abopen')abDetail(arg);
+  else if(act==='abcadd'){$('#dlg').close();abCondDialog(a1,null)}
+  else if(act==='abcedit'){$('#dlg').close();const c=S.abs.get(a1)?.conds?.find(x=>x.id===a2);if(c)abCondDialog(a1,c)}
+  else if(act==='abcdel'){upd2('abs',a1,o=>{o.conds=(o.conds||[]).filter(x=>x.id!==a2)});calcStale=true;$('#dlg').close();setTimeout(()=>abDetail(a1),0)}
+  else if(act==='qeff'){const g=$('#qc-use')?.value;if(g){qs.eff[g]=arg;qs.cGene=g;qSave();toast('Efficiency '+arg+'% saved for '+g+'. Choose the efficiency-corrected method to use it.');if($('#qp-res')){const R=qResults();$('#qp-res').innerHTML=R.lay.err?'':qResHtml(R);if(qs.method==='pfaffl')$('#qp-opts').innerHTML=qOptsHtml()}}}
+  else if(act==='qsave'){const nm=$('#qp-name')?.value.trim();if(!nm){toast('Give the analysis a name first');return}calcStale=true;save('qruns',{id:uid(),name:nm,t:Date.now(),state:JSON.parse(JSON.stringify(qs))})}
+  else if(act==='qload'){const x=S.qruns.get(arg);if(x){qs=Object.assign({},QDEF,JSON.parse(JSON.stringify(x.state)));qSave();document.activeElement?.blur();calcStale=true;render();scrollTo(0,0)}}
+  else if(act==='qdel'){const x=S.qruns.get(arg);confirmDel('Delete '+(x?.name||'analysis')+'?',()=>{calcStale=true;remove('qruns',arg)})}
+  else if(act==='sqgo'){const o=$('#sq-out');if(o)o.innerHTML='<p class="hint">Aligning…</p>';setTimeout(sqRun,30)}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='cg-q'){cgQ=t.value;$('#cg-list').innerHTML=cgListHtml()}
+  else if(t.id==='ab-q'){abQ=t.value;$('#ab-list').innerHTML=abListHtml()}
+  else if(t.id==='ab-b'&&t.value){const m=stItems().find(x=>x.brand&&x.brand.toLowerCase()===t.value.trim().toLowerCase()&&x.web);const w=$('#ab-w');if(m&&w&&!w.value)w.value=m.web}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='ab-st'){const s=S.stock.get(t.value);if(s){const set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};set('#ab-b',s.brand);set('#ab-c',s.cat);set('#ab-l',s.lot);set('#ab-w',s.web)}}
+  else if(t.id==='qc-use')qs.cGene=t.value;
+});
+labReg('catalog','Catalog',vCatalog,null,false);
+labReg('antibodies','Antibodies',vAntibodies,null,false);
+labReg('qpcr','qPCR',vQpcr,()=>qRun('all'),true);
+labReg('seq','Sequence',vSeq,null,true);
+
+/* ---------- handlers for images, recipes and troubleshooter ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest?.('[data-x]');if(!el)return;
+  const s=el.dataset.x,i=s.indexOf(':'),act=s.slice(0,i),arg=s.slice(i+1);
+  if(act==='imcam')$('#im-cam').click();
+  else if(act==='imfile')$('#im-file').click();
+  else if(act==='imf'){imF=arg;calcStale=true;render()}
+  else if(act==='imopen')imgDetail(arg);
+  else if(act==='imedit'){$('#dlg').close();imgEdit(arg)}
+  else if(act==='imsave')saveImg(arg);
+  else if(act==='imdel'){const im=S.images.get(arg);$('#dlg').close();dialog(`<h3>Delete this image?</h3><p class="hint">${esc(im?.kind||'')} ${esc(im?.exp||'')}. This cannot be undone.</p><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>remove('images',arg))}
+  else if(act==='rcuse'){const r=recById(arg);if(!r)return;const pv=parseSolQ(rcQ),v=pv.vol||500;rcSet(`${v>=1000?fmtN(v/1000)+' L':fmtN(v)+' mL'} ${r.x>1?'1x ':''}${r.name}`);const c=$('#rc-card');if(c)c.scrollIntoView({block:'start',behavior:'smooth'})}
+  else if(act==='rcnew')recDialog(null,false);
+  else if(act==='rcedit'){const r=recById(arg);if(r)recDialog(r,false)}
+  else if(act==='rccopy'){const r=recById(arg);if(r)recDialog(r,true)}
+  else if(act==='rcdel'){const r=S.recipes.get(arg);dialog(`<h3>Delete ${esc(r?.name)}?</h3><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>{calcStale=true;remove('recipes',arg)})}
+  else if(act==='trgo'){trShown=true;const o=$('#tr-out');if(o)o.innerHTML=trHtml()}
+  else if(act==='trcat'){trCat=arg;trShown=true;calcStale=true;render()}
+  else if(act==='trai')trAsk();
+  else if(act==='trrun'){trRun=arg;trShown=false;trCat='';labTab='trouble';calcStale=true;if(location.hash!=='#lab')location.hash='lab';else render();scrollTo(0,0)}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='im-q'){imQ=t.value;$('#im-grid').innerHTML=imGridHtml()}
+  else if(t.id==='rc-q'){rcQ=t.value;LS.set('rcq',rcQ);$('#rc-res').innerHTML=solHtml(rcQ)}
+  else if(t.id==='tr-q'){trQ=t.value;trShown=false}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='im-cam'||t.id==='im-file'){const f=[...(t.files||[])];t.value='';if(f.length)addImages(f)}
+  else if(t.id==='im-k')LS.set('imkind',t.value);
+  else if(t.id==='ie-r'){const r=S.runs.get(t.value),e1=$('#ie-e'),s1=$('#ie-s');if(r){if(e1&&!e1.value)e1.value=r.title||r.pname;if(s1&&!s1.value&&r.samples)s1.value=r.samples}}
+  else if(t.id==='tr-run'){trRun=t.value;if(trShown&&$('#tr-out'))$('#tr-out').innerHTML=trHtml()}
+  else if(t.id==='tr-cat'){trCat=t.value;if(trShown&&$('#tr-out'))$('#tr-out').innerHTML=trHtml()}
+});
+
+/* ---------- backup and restore ---------- */
+let bkMsg='';
+function vBackup(){
+  const n=COLS.reduce((a,c)=>a+S[c].size,0);
+  return`<h2>Backup</h2><p class="hint">Download everything (protocols, runs, photos, images, stock, freezer boxes, plans, recipes, catalog, antibodies, qPCR) as one file. Keep it somewhere safe. You can load it again here at any time, also on another device.</p>
+  <div class="card"><h3>Download a backup</h3><p class="hint" style="margin:0">${n} items right now.</p><div class="row" style="margin-top:10px"><button class="tape" data-x="bkdl:">Download backup</button></div></div>
+  <div class="card"><h3>Restore from a backup</h3><p class="hint" style="margin:0">Items from the file are added. If an item with the same ID exists, the file version replaces it. Nothing else is deleted.</p><div class="row" style="margin-top:10px"><button data-x="bkpick:">Choose backup file</button></div></div>
+  <div id="bk-msg" class="hint" aria-live="polite">${esc(bkMsg)}</div>${syncNote()}`;
+}
+async function backupData(){
+  const cols={};let count=0;
+  for(const c of COLS){cols[c]=[...S[c].values()];count+=cols[c].length}
+  const ids=new Set();
+  for(const r of S.runs.values())for(const p of r.photos||[])ids.add(p);
+  for(const i of S.images.values())if(i.ph)ids.add(i.ph);
+  const photos={};let miss=0;
+  for(const id of ids){const d=await getPhoto(id);if(d)photos[id]=d;else miss++}
+  return{data:{app:'benchmate',version:1,saved:new Date().toISOString(),cols,photos},count,np:Object.keys(photos).length,miss};
+}
+async function backupDownload(){
+  toast('Preparing backup…');
+  try{
+    const b=await backupData(),blob=new Blob([JSON.stringify(b.data)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='benchmate-backup-'+todayStr()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    bkMsg=`Backup saved: ${b.count} items and ${b.np} photos.${b.miss?' '+b.miss+' photos could not be read and are not included.':''}`;
+  }catch(e){bkMsg='Backup failed: '+(e?.message||e)}
+  const m=$('#bk-msg');if(m)m.textContent=bkMsg;
+}
+function backupCheck(j){
+  if(!j||j.app!=='benchmate'||typeof j.cols!=='object'||!j.cols)throw new Error('This is not a Benchmate backup file.');
+  let n=0;
+  for(const c of COLS){const a=j.cols[c];if(a===undefined)continue;if(!Array.isArray(a)||a.some(o=>!o||typeof o!=='object'||typeof o.id!=='string'||!o.id))throw new Error('The backup file is damaged ('+c+').');n+=a.length}
+  return n;
+}
+async function backupRestore(file){
+  let j;
+  try{j=JSON.parse(await file.text())}catch{toast('This file cannot be read as a backup.');return}
+  let n;try{n=backupCheck(j)}catch(e){toast(e.message);return}
+  const np=Object.keys(j.photos||{}).length;
+  dialog(`<h3>Restore this backup?</h3><p class="hint">Saved ${esc(j.saved?new Date(j.saved).toLocaleString():'on an unknown date')}. It holds ${n} items and ${np} photos. Matching items on this device will be replaced by the file version.</p><form><div class="row"><button class="pri" type="submit">Restore</button><button type="button" data-close="1">Cancel</button></div></form>`,async()=>{
+    toast('Restoring…');let ok=0,bad=0;
+    for(const c of COLS)for(const o of j.cols[c]||[]){try{save(c,o);ok++}catch{bad++}}
+    for(const[id,d]of Object.entries(j.photos||{})){
+      try{if(typeof d!=='string'||!d.startsWith('data:image/'))throw 0;if(mode==='db')await DB.doc('photos/'+id).set({d,t:Date.now()});else localStorage.setItem('lb.ph.'+id,JSON.stringify(d));PH.set(id,d)}catch{bad++}
+    }
+    bkMsg=`Restored ${ok} items and ${np} photos.${bad?' '+bad+' could not be restored.':''}`;calcStale=true;render();toast('Backup restored');
+  });
+}
+labReg('backup','Backup',vBackup,null,false);
+document.addEventListener('click',e=>{
+  const el=e.target.closest?.('[data-x]');if(!el)return;const a=el.dataset.x.split(':')[0];
+  if(a==='bkdl')backupDownload();else if(a==='bkpick'){const f=$('#bk-file');f.value='';f.click()}
+});
+document.addEventListener('change',e=>{if(e.target.id==='bk-file'&&e.target.files?.[0])backupRestore(e.target.files[0])});
+
+/* ---------- copy question (the AI assistant cannot run on this website) ---------- */
+async function copyText(txt,okMsg){
+  try{await navigator.clipboard.writeText(txt);toast(okMsg);return}catch{}
+  dialog(`<h3>Copy this text</h3><p class="hint">The browser blocked automatic copying. Select all and copy by hand.</p><textarea id="cq-t" readonly style="min-height:220px">${esc(txt)}</textarea><div class="row" style="margin-top:12px"><button type="button" data-close="1">Close</button></div>`);
+  $('#cq-t')?.select();
+}
+function copyQuestion(rid,q){
+  const r=rid?S.runs.get(rid):null,lang=LS.get('lang','en');
+  const head=AIRULES(lang)+'\n\n'+(r?runContext(r,'Photos: '+((r.photos||[]).length?'not included here. Attach your own photos of this run to the chat if you want them looked at.':'none')):'No run is selected: this is a general bench question.');
+  const task=q?'Question: '+q:r?'Task: Interpret this run. Start with one line on what the data suggest, or that they are inconclusive. Then likely causes (only if it partly worked or failed, or deviations could matter), then next steps.':'Question: (write your question here)';
+  copyText(head+'\n\n'+task,'Question copied. Paste it into Claude.');
+}
+function trAsk(){
+  const q=trQ.trim();if(!q){toast('Describe what went wrong first');return}
+  if(trRun&&!S.runs.get(trRun)){toast('That run no longer exists');return}
+  copyQuestion(trRun||null,'Problem: '+q+'. List the most likely causes, most likely first, and how to test each. Use my recorded run data where there is any, and say what is missing.');
+}
 
 /* ---------- live ticking ---------- */
 let lastBeep=0;
