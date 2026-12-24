@@ -2850,14 +2850,35 @@ function trAsk(){
 /* ---------- phone alerts (Web Push) ---------- */
 // The running timers are mirrored to the cloud (table push_timers); a server job sends a notification when one ends.
 // Everything is derived from the current timers, so pause, +1 min, stop, finish and changes from another device all stay correct.
-const PUSH={pub:(window.BENCHMATE||{}).vapidPublicKey||'',on:false,sig:null,busy:false,retry:0,warned:null};
+const PUSH={pub:(window.BENCHMATE||{}).vapidPublicKey||'',on:false,sig:null,busy:false,retry:0,warned:null,eta:null};
 const pushSupported=()=>!!(PUSH.pub&&ACC&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window);
 function b64uToBuf(s){const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+// "Ends at 13:05" card for the lock screen and watch: asked for when Benchmate leaves the screen, sent a few seconds later (after the
+// phone is locked), removed when it comes back. It is one more row in push_timers, so the server needs nothing new.
+function etaRow(now=Date.now()){
+  const ts=allTimers().filter(x=>x.tm.end&&x.tm.end>now+30000);
+  if(!ts.length)return null;
+  const at=t=>{const d=new Date(t),day=d.toDateString()===new Date(now).toDateString()?'':d.toLocaleDateString('en-GB',{weekday:'short'})+' ';return day+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+  const name=x=>x.r.steps?.[x.i]?.t||'Timer',run=x=>x.r.title||x.r.pname||'';
+  return{key:'eta',fire_at:new Date(now+5000).toISOString(),
+    title:ts.length===1?name(ts[0])+': ends at '+at(ts[0].tm.end):ts.length+' timers running',
+    body:ts.length===1?run(ts[0]):ts.map(x=>at(x.tm.end)+' · '+name(x)).join('\n')};
+}
+async function etaClear(){
+  if(document.hidden||!('serviceWorker' in navigator))return;
+  try{const reg=await navigator.serviceWorker.ready;for(const n of await reg.getNotifications({tag:'eta'}))n.close()}catch{}
+}
+document.addEventListener('visibilitychange',()=>{
+  PUSH.eta=document.hidden&&matchMedia('(pointer:coarse)').matches?etaRow():null; // phones only: a laptop tab switch must not buzz the phone
+  if(!document.hidden){etaClear();setTimeout(etaClear,31000)} // iOS refuses to close a notification younger than 30 s
+  pushTick();
+});
 function pushWant(now=Date.now()){
-  return allTimers().filter(x=>x.tm.end&&x.tm.end>now).map(({r,i,tm})=>{
+  const eta=PUSH.eta&&Date.parse(PUSH.eta.fire_at)-1000>now?[PUSH.eta]:[]; // never re-added once due, so it is sent only once
+  return eta.concat(allTimers().filter(x=>x.tm.end&&x.tm.end>now).map(({r,i,tm})=>{
     const st=r.steps?.[i]?.t||'Timer';
     return{key:r.id+':'+i,fire_at:new Date(tm.end).toISOString(),title:'Timer done: '+st,body:r.title||r.pname||''};
-  });
+  }));
 }
 async function pushSaveSub(sub){
   const j=sub.toJSON();
@@ -2870,7 +2891,7 @@ async function pushInit(){
     const reg=await navigator.serviceWorker.ready;
     const sub=await reg.pushManager.getSubscription();
     if(!sub)return;
-    await pushSaveSub(sub);PUSH.on=true;
+    await pushSaveSub(sub);PUSH.on=true;etaClear();
   }catch{}
 }
 async function pushEnable(){
