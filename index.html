@@ -266,7 +266,7 @@ body[data-view=today] #strip .chip:not(.ring){display:none}
     <h1>Benchmate</h1>
     <div id="hg"></div>
     <input id="jump" type="search" list="jumpl" placeholder="Jump to a tool…" aria-label="Jump to a tool"><datalist id="jumpl"></datalist>
-    <button id="acct" class="acct" aria-label="Account and settings" aria-haspopup="dialog"></button>
+    <button id="acct" class="acct" aria-label="Account and settings"></button>
   </div>
   <div id="strip"></div>
 </header>
@@ -779,7 +779,7 @@ function render(){
   const ae=document.activeElement;
   if(ae&&$('#main').contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)){dirty=true;return}
   dirty=false;
-  const cur=view==='lab'?'lab/'+labTab:view,tab={today:'today',running:'today',protocols:'protocols',log:'log'}[view]||'tools';
+  const cur=view==='lab'?'lab/'+labTab:view,tab={today:'today',running:'today',protocols:'protocols',log:'log',you:'you'}[view]||'tools';
   document.querySelectorAll('#side a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+cur));
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.tab===tab));
   document.body.dataset.view=view;$('#hg').innerHTML=view==='today'?'<h2>'+greet()+'</h2><p id="hsub"></p>':'';
@@ -787,7 +787,7 @@ function render(){
   const keep=view==='calc'?'#calc-root':(view==='lab'&&LABKEEP.has(labTab))?'#lab-root':null;
   if(keep&&$(keep)&&!calcStale&&!calcDraft&&mode!=='loading')return;
   if(mode==='loading'){m.innerHTML='<p class="hint">Loading your protocols…</p>';return}
-  m.innerHTML=view==='today'?vToday():view==='tools'?vTools():view==='links'?vLinks():view==='lab'?vLab():view==='calc'?(calcDraft?vCalcEdit():vCalc()):view==='protocols'?(editDraft?vEdit():openPid?vProto():vProtos()):view==='log'?vLog():vRunning();
+  m.innerHTML=view==='you'?vYou():view==='today'?vToday():view==='tools'?vTools():view==='links'?vLinks():view==='lab'?vLab():view==='calc'?(calcDraft?vCalcEdit():vCalc()):view==='protocols'?(editDraft?vEdit():openPid?vProto():vProtos()):view==='log'?vLog():vRunning();
   if(view==='log')$('#q')?.addEventListener('input',e=>{logQ=e.target.value;drawLog()});
   if(view==='log')drawLog();
   if(view==='lab'){calcStale=false;LABRUN[labTab]?.()}
@@ -1009,8 +1009,20 @@ const ICON=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const NI={links:'<path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/>',today:'<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',running:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',protocols:'<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>',log:'<path d="M4 5h16M4 12h16M4 19h10"/>','lab/images':'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-9 9"/>','lab/trouble':'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>','lab/primers':'<path d="M4 8h16M4 16h16M8 4v16M16 4v16"/>','lab/seq':'<path d="M4 6h4M11 6h9M4 12h9M16 12h4M4 18h6M13 18h7"/>','lab/qpcr':'<path d="M3 20c3 0 4-14 9-14s6 14 9 14"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>','lab/freezer':'<path d="M12 3v18M4 7.5l16 9M20 7.5l-16 9"/>','lab/stock':'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>','lab/catalog':'<path d="M4 19V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 002 2h13"/>','lab/antibodies':'<path d="M12 21v-8M12 13L6 4M12 13l6-9"/>','lab/planner':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','lab/summary':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
 const NIC=k=>ICON(NI[k]||'').replace('<svg ','<svg class="nv" ');
 $('#side').innerHTML='<div class="logo"><i>'+ICON('<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/>')+'</i>Benchmate</div><a href="#today">'+NIC('today')+'Today</a>'+NAV.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([k,n])=>`<a href="#${k}">${NIC(k)}${n}</a>`).join('')).join('');
-$('#tabs').innerHTML=[['today','Today','<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>'],['protocols','Protocols','<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>'],['tools','Tools','<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],['log','Log','<path d="M4 5h16M4 12h16M4 19h10"/>']].map(([k,n,d])=>`<a href="#${k}" data-tab="${k}">${ICON(d)}${n}</a>`).join('')+`<button id="tab-you">${ICON('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>')}You</button>`;
-$('#tab-you').addEventListener('click',()=>acctPanel());
+$('#tabs').innerHTML=[['today','Today','<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>'],['protocols','Protocols','<path d="M9 4h6M8 2h8v4H8zM6 4H5a1 1 0 00-1 1v15a1 1 0 001 1h14a1 1 0 001-1V5a1 1 0 00-1-1h-1M9 12h6M9 16h6"/>'],['tools','Tools','<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],['log','Log','<path d="M4 5h16M4 12h16M4 19h10"/>'],['you','You','<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>']].map(([k,n,d])=>`<a href="#${k}" data-tab="${k}">${ICON(d)}${n}</a>`).join('');
+// tapping the tab you are already on goes back to its main page
+$('#tabs').addEventListener('click',e=>{
+  const a=e.target.closest('a');if(!a||location.hash!=='#'+a.dataset.tab)return;
+  e.preventDefault();document.activeElement?.blur();
+  const t=a.dataset.tab,home=()=>{if(t==='protocols'){editDraft=null;openPid=null}if(t==='log')logQ='';render();scrollTo(0,0)};
+  if(t==='protocols'&&draftChanged())dialog(`<h3>Discard your changes?</h3><p class="hint">This protocol has not been saved.</p><form><div class="row"><button class="danger" type="submit">Discard</button><button type="button" data-close="1">Keep editing</button></div></form>`,home);
+  else home();
+});
+function draftChanged(){
+  if(!editDraft)return false;
+  const p=editDraft.id&&S.protocols.get(editDraft.id),o=p?{name:p.name,cat:p.cat||'',notes:p.notes||'',mix:mixToText(p.mix),text:stepsToText(p.steps)}:{name:'',cat:'',notes:'',mix:'',text:''};
+  return Object.keys(o).some(k=>editDraft[k]!==o[k]);
+}
 $('#jumpl').innerHTML=[['today','Today'],...NAV.flatMap(x=>x[1])].map(([k,n])=>`<option value="${n}">`).join('');
 $('#jump').addEventListener('change',e=>{const q=e.target.value.trim().toLowerCase(),all=[['today','Today'],...NAV.flatMap(x=>x[1])],m=all.find(x=>x[1].toLowerCase()===q)||all.find(x=>x[1].toLowerCase().includes(q));if(m){location.hash=m[0];e.target.value='';e.target.blur()}});
 function vTools(){
@@ -2776,18 +2788,18 @@ function acctBtn(){
   b.innerHTML=ACC?.email?esc(ACC.email[0].toUpperCase()):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>';
 }
 function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
-function acctPanel(){
+function vYou(){
   const th=LS.get('theme','auto'),photos=[...S.runs.values()].reduce((a,r)=>a+(r.photos||[]).length,0)+S.images.size;
   const row=(k,v)=>`<div class="acrow"><span>${k}</span><span>${v}</span></div>`;
   const sync=mode==='offline'?'Offline, changes are sent when you are back online'+(Object.keys(OB.items).length?' ('+Object.keys(OB.items).length+' waiting)':''):mode==='db'&&ACC?'Saved to the cloud'+(lastSave?', last save '+ago(lastSave):''):'Only on this device';
-  dialog(`<h3>Account</h3>
+  return`<h2>You</h2><div class="card">
   ${ACC?row('Email',esc(ACC.email))+(ACC.since?row('Member since',esc(new Date(ACC.since).toLocaleDateString())):''):row('Signed in','No, using this device only')}
   ${row('Sync',esc(sync))}
   ${row('Your data',`${S.protocols.size} protocols, ${S.runs.size} runs, ${photos} photos, ${S.stock.size} stock items`)}
   <label>Appearance</label><div class="seg">${THEMES.map(t=>`<input type="radio" name="th" id="th-${t}" value="${t}"${t===th?' checked':''}><label for="th-${t}">${{auto:'Automatic',light:'Light',dark:'Dark'}[t]}</label>`).join('')}</div>
   ${pushRow()}
   <div class="row" style="margin-top:16px"><button data-x="acbk:">Download backup</button><button data-x="acbr:">Restore</button>${ACC?'<button data-x="acpw:">Change password</button>':''}</div>
-  <div class="row" style="margin-top:12px">${ACC?'<button class="danger" data-x="acout:">Sign out</button>':''}<button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+  ${ACC?'<div class="row" style="margin-top:12px"><button class="danger" data-x="acout:">Sign out</button></div>':''}</div>`;
 }
 function pwDialog(){
   dialog(`<h3>Change password</h3><form><label for="pw0">Current password</label><input id="pw0" type="password" autocomplete="current-password" required>
@@ -2814,7 +2826,7 @@ function resetDialog(){
 }
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 applyTheme();
-$('#acct').addEventListener('click',acctPanel);
+$('#acct').addEventListener('click',()=>{location.hash='you'});
 acctBtn();
 document.addEventListener('click',async e=>{
   const el=e.target.closest?.('[data-x]');if(!el)return;const a=el.dataset.x.split(':')[0];
@@ -2827,7 +2839,7 @@ document.addEventListener('click',async e=>{
   else if(a==='pushtest')pushTest();
   else if(a==='acout'&&ACC){await pushDisable(true);await ACC.sb.auth.signOut();location.reload()}
 });
-document.addEventListener('change',e=>{if(e.target.name==='th'){LS.set('theme',e.target.value);applyTheme()}});
+document.addEventListener('change',e=>{if(e.target.name==='th'){LS.set('theme',e.target.value);applyTheme();e.target.blur()}});
 
 /* ---------- copy question (the AI assistant cannot run on this website) ---------- */
 async function copyText(txt,okMsg){
@@ -2904,7 +2916,7 @@ async function pushEnable(){
     await pushSaveSub(sub);PUSH.on=true;PUSH.sig=null;PUSH.retry=0;
     toast('Phone alerts are on');
   }catch(e){toast('Could not turn on phone alerts: '+(e?.message||e))}
-  acctPanel();
+  render();
 }
 async function pushDisable(drop){
   try{
@@ -2913,7 +2925,7 @@ async function pushDisable(drop){
     if(!drop)await ACC.sb.rpc('sync_push_timers',{items:[]});
   }catch{}
   PUSH.on=false;PUSH.sig=null;
-  if(!drop){toast('Phone alerts are off');acctPanel()}
+  if(!drop){toast('Phone alerts are off');render()}
 }
 async function pushTest(){
   const{data,error}=await ACC.sb.functions.invoke('send-timer-push',{body:{test:true}});
@@ -3134,11 +3146,11 @@ document.addEventListener('input',e=>{
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},50));
 
 /* ---------- routing & restore ---------- */
-function route(){calcStale=true;calcDraft=null;const[h,t]=location.hash.slice(1).split('/');view=['today','tools','protocols','log','running','calc','lab','links'].includes(h)?h:'today';if(h==='lab'&&LABVIEWS[t])labTab=t;if(view!=='protocols'){openPid=null}render()}
+function route(){calcStale=true;calcDraft=null;const[h,t]=location.hash.slice(1).split('/');view=['today','tools','protocols','log','running','calc','lab','links','you'].includes(h)?h:'today';if(h==='lab'&&LABVIEWS[t])labTab=t;if(view!=='protocols'){openPid=null}render()}
 addEventListener('hashchange',route);
 
 /* ---------- swipe between tabs (phone) ---------- */
-const SWIPE=['today','protocols','tools','log'],calm=matchMedia('(prefers-reduced-motion:reduce)');
+const SWIPE=['today','protocols','tools','log','you'],calm=matchMedia('(prefers-reduced-motion:reduce)');
 let sw=null;
 function scrollsX(el){for(;el&&el!==document.body;el=el.parentElement)if(el.scrollWidth>el.clientWidth&&/auto|scroll/.test(getComputedStyle(el).overflowX))return true;return false}
 function swEnd(){const s=sw;sw=null;const m=$('#main'),from=m.style.transform;m.style.transform='';if(from)m.animate([{transform:from},{transform:'none'}],150);return s}
