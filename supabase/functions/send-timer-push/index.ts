@@ -1,10 +1,23 @@
 // Sends the phone notification when a timer ends. Deploy as an Edge Function named "send-timer-push" with "Verify JWT" switched off
-// (this function checks the caller itself). Secrets it needs: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET.
+// (this function checks the caller itself). It needs no secrets set by hand: the cron secret and the VAPID key pair live in
+// Supabase Vault (created by the migration / on first run) and are read through service-role-only SQL functions.
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-webpush.setVapidDetails('https://tolgakayrl.github.io/benchmate/', Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!);
+const secret = async (name: string): Promise<string | null> => (await db.rpc('push_secret', { secret_name: name })).data ?? null;
+async function vapid() {
+  let pub = await secret('push_vapid_public'), priv = await secret('push_vapid_private');
+  if (!pub || !priv) { // first run: make the key pair once and keep it in Vault
+    const k = webpush.generateVAPIDKeys();
+    await db.rpc('push_store_secret', { secret_name: 'push_vapid_private', secret_value: k.privateKey });
+    await db.rpc('push_store_secret', { secret_name: 'push_vapid_public', secret_value: k.publicKey });
+    pub = await secret('push_vapid_public'); priv = await secret('push_vapid_private');
+  }
+  webpush.setVapidDetails('https://tolgakayrl.github.io/benchmate/', pub!, priv!);
+  return pub!;
+}
+const ready = vapid();
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const MAX_LATE_MS = 10 * 60 * 1000; // a notification that would arrive 10+ minutes late is dropped, not sent
@@ -27,9 +40,11 @@ async function pushTo(userId: string, payload: { title: string; body: string; ta
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  const secret = req.headers.get('x-cron-secret');
-  if (secret) {
-    if (secret !== Deno.env.get('CRON_SECRET')) return json({ error: 'forbidden' }, 403);
+  const pubKey = await ready;
+  if (req.method === 'GET') return json({ publicKey: pubKey }); // public by design
+  const given = req.headers.get('x-cron-secret');
+  if (given) {
+    if (given !== await secret('push_cron_secret')) return json({ error: 'forbidden' }, 403);
     const now = Date.now();
     // Delete-and-return claims the due rows, so two overlapping runs never send the same one twice.
     const { data: rows, error } = await db.from('push_timers').delete().lte('fire_at', new Date(now).toISOString()).select();
