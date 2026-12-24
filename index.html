@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Benchmate</title>
 <script src="config.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f7d5b">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Benchmate">
 <meta name="description" content="A phone-friendly lab companion for following step-by-step protocols at the bench.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -103,6 +109,7 @@ details.log .body{padding:0 16px 16px}
 pre.plain{white-space:pre-wrap;font:inherit;margin:8px 0}
 dialog{border:0;border-radius:16px;padding:20px;width:min(520px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
 dialog::backdrop{background:#0008}
+#offb{position:sticky;top:0;z-index:30;background:var(--amb);color:var(--ink);padding:8px 14px;font-size:14px;text-align:center;border-bottom:1px solid var(--line)}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg input{display:none}
@@ -289,7 +296,25 @@ const LS={get(k,d){try{return JSON.parse(localStorage.getItem('lb.'+k))??d}catch
 
 /* ---------- storage ---------- */
 const queue={};
+/* Offline = signed in but the cloud cannot be reached: show the last synced copy, read-only, so nothing is silently lost or overwritten. */
+let offWarnAt=0;
+function offlineBlock(){
+  if(mode!=='offline')return false;
+  if(Date.now()-offWarnAt>3000){offWarnAt=Date.now();toast('You are offline. Changes are paused until the connection is back.')}
+  return true;
+}
+let cacheT=0;
+function cacheNow(){clearTimeout(cacheT);cacheT=setTimeout(()=>{if(mode!=='db'||!ACC)return;for(const c of COLS)LS.set('cache.'+c,[...S[c].values()]);LS.set('cache.who',ACC.email||'')},1500)}
+function enterOffline(){
+  if(mode!=='loading'||!(ACC||LS.get('cache.who',null)!==null))return false;
+  mode='offline';
+  for(const c of COLS)for(const o of LS.get('cache.'+c,[]))S[c].set(o.id,o);
+  const b=document.createElement('div');b.id='offb';b.textContent='Offline: showing your last synced data. Editing is paused until you are back online.';document.body.prepend(b);
+  addEventListener('online',()=>location.reload(),{once:true});
+  render();return true;
+}
 function save(col,o){
+  if(offlineBlock())return;
   S[col].set(o.id,o);
   if(mode==='db'){
     const k=col+'/'+o.id;
@@ -298,6 +323,7 @@ function save(col,o){
   render();
 }
 function remove(col,id){
+  if(offlineBlock())return;
   if(col==='images'){const ph=S.images.get(id)?.ph;if(ph)dropPhoto(ph)}
   if(col==='runs')for(const ph of S.runs.get(id)?.photos||[]){PH.delete(ph);if(mode==='db')DB.doc('photos/'+ph).delete().catch(()=>{});else try{localStorage.removeItem('lb.ph.'+ph)}catch{}}
   S[col].delete(id);
@@ -318,7 +344,8 @@ async function sbDb(){
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
   const rec=/type=recovery/.test(location.hash);
   const sb=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
-  let {data:{session}}=await sb.auth.getSession();
+  let {data:{session},error:gerr}=await sb.auth.getSession();
+  if(!session&&gerr&&/fetch|network/i.test(gerr.name+' '+gerr.message)&&LS.get('cache.who',null)!==null)throw new Error('offline');
   if(!session)session=await authGate(sb);
   if(!session)return null;
   const uid=session.user.id;
@@ -377,22 +404,26 @@ function authGate(sb){
 }
 async function connect(){
   let db=null;
-  if(!window.claude?.use){try{db=await sbDb()}catch(e){toast('Cloud sync unavailable: '+(e?.message||e))}}
-  const fallback=setTimeout(useLocal,10000);
+  const off=()=>enterOffline()||useLocal();
+  if(!window.claude?.use){
+    if(navigator.onLine===false&&LS.get('cache.who',null)!==null){off();return}
+    try{db=await sbDb()}catch(e){if(enterOffline())return;toast('Cloud sync unavailable: '+(e?.message||e))}
+  }
+  const fallback=setTimeout(off,10000);
   if(!db){try{db=await window.claude?.use?.('db')}catch{}}
   if(!db){clearTimeout(fallback);useLocal();return}
   DB=db;
   let got=0;
   for(const c of COLS){
     db.collection(c).onSnapshot(snap=>{
-      if(mode==='loading'||mode==='local'){if(mode==='local'){for(const c of COLS)S[c].clear()}mode='db'}
+      if(mode==='loading'||mode==='local'||mode==='offline'){if(mode!=='loading'){for(const c of COLS)S[c].clear()}document.getElementById('offb')?.remove();mode='db'}
       if(!snap.metadata.fromCache&&++got>=3)clearTimeout(fallback);
       for(const ch of snap.docChanges()){
         if(ch.type==='removed')S[c].delete(ch.doc.id);
         else S[c].set(ch.doc.id,{...ch.doc.data(),id:ch.doc.id});
       }
-      render();
-    },e=>{toast('Sync stopped: '+(e?.message||e.code));});
+      cacheNow();render();
+    },e=>{if(mode==='loading'&&ACC&&enterOffline()){clearTimeout(fallback);return}toast('Sync stopped: '+(e?.message||e.code));});
   }
 }
 
@@ -465,7 +496,7 @@ function shrink(file,max=1100,q=.72){
 }
 let photoTarget=null;
 async function addPhoto(file){
-  const rid=photoTarget;if(!rid||!file)return;
+  const rid=photoTarget;if(!rid||!file||offlineBlock())return;
   try{
     const d=await shrink(file),id=uid();
     if(mode==='db')await DB.doc('photos/'+id).set({d,run:rid,t:Date.now()});
@@ -672,7 +703,7 @@ function render(){
   tick();
   snap();
 }
-function syncNote(){return mode==='db'?(window.claude?.use?'<p class="status">Synced to the cloud. Anyone you share this page with can see and edit the protocols and log.</p>':'<p class="status">Synced to your Benchmate account. Only you can see your data.</p>'):'<p class="status">Saved in this browser only (cloud sync not available here).</p>'}
+function syncNote(){if(mode==='offline')return'<p class="status">Offline: this is your last synced copy. Editing is paused until you are back online.</p>';return mode==='db'?(window.claude?.use?'<p class="status">Synced to the cloud. Anyone you share this page with can see and edit the protocols and log.</p>':'<p class="status">Synced to your Benchmate account. Only you can see your data.</p>'):'<p class="status">Saved in this browser only (cloud sync not available here).</p>'}
 
 function vRunning(){
   const a=active();
@@ -1560,6 +1591,7 @@ async function packImage(file){
   return d;
 }
 async function addImages(files){
+  if(offlineBlock())return;
   const list=files.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
   if(!list.length){toast('That is not an image file');return}
   const kind=LS.get('imkind','Gel');let last=null,ok=0;
@@ -2653,7 +2685,7 @@ function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m
 function acctPanel(){
   const th=LS.get('theme','auto'),photos=[...S.runs.values()].reduce((a,r)=>a+(r.photos||[]).length,0)+S.images.size;
   const row=(k,v)=>`<div class="acrow"><span>${k}</span><span>${v}</span></div>`;
-  const sync=mode==='db'&&ACC?'Saved to the cloud'+(lastSave?', last save '+ago(lastSave):''):'Only on this device';
+  const sync=mode==='offline'?'Offline, showing your last synced copy (read-only)':mode==='db'&&ACC?'Saved to the cloud'+(lastSave?', last save '+ago(lastSave):''):'Only on this device';
   dialog(`<h3>Account</h3>
   ${ACC?row('Email',esc(ACC.email))+(ACC.since?row('Member since',esc(new Date(ACC.since).toLocaleDateString())):''):row('Signed in','No, using this device only')}
   ${row('Sync',esc(sync))}
@@ -2685,6 +2717,7 @@ function resetDialog(){
     toast(error?'Could not change the password: '+error.message:'Password changed.');
   });
 }
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 applyTheme();
 $('#acct').addEventListener('click',acctPanel);
 acctBtn();
