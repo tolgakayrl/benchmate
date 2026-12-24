@@ -23,3 +23,18 @@ self.addEventListener('fetch',e=>{
     }));
   }
 });
+
+// Phone alerts: the server sends a Web Push when a timer ends. Every push must show a notification (iOS cancels the permission otherwise).
+self.addEventListener('push',e=>{
+  let d={};try{d=e.data.json()}catch{}
+  e.waitUntil(self.registration.showNotification(d.title||'Benchmate',{
+    body:d.body||'',tag:d.tag||'benchmate',renotify:true,icon:'icons/icon-192.png',vibrate:[300,150,300,150,300],data:{url:'./'}
+  }));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
+    for(const c of cs)if('focus' in c)return c.focus();
+    return clients.openWindow('./');
+  }));
+});

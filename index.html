@@ -409,7 +409,7 @@ async function sbDb(){
   if(!session)session=await authGate(sb);
   if(!session)return null;
   const uid=session.user.id;
-  ACC={sb,email:session.user.email||'',since:session.user.created_at||''};acctBtn();
+  ACC={sb,email:session.user.email||'',since:session.user.created_at||''};acctBtn();pushInit();
   if(rec)setTimeout(resetDialog,400);
   const rowsOf=async c=>{const{data,error}=await sb.from('docs').select('path,data,updated_at').eq('user_id',uid).like('path',c+'/%');if(error)throw error;return data||[]};
   const chg=(type,path,data,ver)=>({type,doc:{id:path.slice(path.indexOf('/')+1),data:()=>data,ver}});
@@ -2771,6 +2771,7 @@ function acctPanel(){
   ${row('Sync',esc(sync))}
   ${row('Your data',`${S.protocols.size} protocols, ${S.runs.size} runs, ${photos} photos, ${S.stock.size} stock items`)}
   <label>Appearance</label><div class="seg">${THEMES.map(t=>`<input type="radio" name="th" id="th-${t}" value="${t}"${t===th?' checked':''}><label for="th-${t}">${{auto:'Automatic',light:'Light',dark:'Dark'}[t]}</label>`).join('')}</div>
+  ${pushRow()}
   <div class="row" style="margin-top:16px"><button data-x="acbk:">Download backup</button><button data-x="acbr:">Restore</button>${ACC?'<button data-x="acpw:">Change password</button>':''}</div>
   <div class="row" style="margin-top:12px">${ACC?'<button class="danger" data-x="acout:">Sign out</button>':''}<button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
 }
@@ -2807,7 +2808,10 @@ document.addEventListener('click',async e=>{
   if(a==='acbr'){$('#dlg').close();location.hash='lab/backup'}
   else if(a==='acpw'){$('#dlg').close();pwDialog()}
   else if(a==='acforgot'&&ACC){const{error}=await ACC.sb.auth.resetPasswordForEmail(ACC.email,{redirectTo:location.origin+location.pathname});$('#dlg').close();toast(error?'Could not send the email: '+error.message:'Reset link sent to '+ACC.email+'. Open it on this device.')}
-  else if(a==='acout'&&ACC){await ACC.sb.auth.signOut();location.reload()}
+  else if(a==='pushon')pushEnable();
+  else if(a==='pushoff')pushDisable();
+  else if(a==='pushtest')pushTest();
+  else if(a==='acout'&&ACC){await pushDisable(true);await ACC.sb.auth.signOut();location.reload()}
 });
 document.addEventListener('change',e=>{if(e.target.name==='th'){LS.set('theme',e.target.value);applyTheme()}});
 
@@ -2829,6 +2833,83 @@ function trAsk(){
   copyQuestion(trRun||null,'Problem: '+q+'. List the most likely causes, most likely first, and how to test each. Use my recorded run data where there is any, and say what is missing.');
 }
 
+/* ---------- phone alerts (Web Push) ---------- */
+// The running timers are mirrored to the cloud (table push_timers); a server job sends a notification when one ends.
+// Everything is derived from the current timers, so pause, +1 min, stop, finish and changes from another device all stay correct.
+const PUSH={pub:(window.BENCHMATE||{}).vapidPublicKey||'',on:false,sig:null,busy:false,retry:0,warned:null};
+const pushSupported=()=>!!(PUSH.pub&&ACC&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window);
+function b64uToBuf(s){const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+function pushWant(now=Date.now()){
+  return allTimers().filter(x=>x.tm.end&&x.tm.end>now).map(({r,i,tm})=>{
+    const st=r.steps?.[i]?.t||'Timer';
+    return{key:r.id+':'+i,fire_at:new Date(tm.end).toISOString(),title:'Timer done: '+st,body:r.title||r.pname||''};
+  });
+}
+async function pushSaveSub(sub){
+  const j=sub.toJSON();
+  const{error}=await ACC.sb.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'endpoint'});
+  if(error)throw error;
+}
+async function pushInit(){
+  if(!pushSupported()||Notification.permission!=='granted')return;
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.getSubscription();
+    if(!sub)return;
+    await pushSaveSub(sub);PUSH.on=true;
+  }catch{}
+}
+async function pushEnable(){
+  if(!pushSupported()){toast('Phone alerts need Benchmate opened from the Home Screen icon');return}
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('Notifications are blocked. Allow them for Benchmate in your phone settings.');return}
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBuf(PUSH.pub)});
+    await pushSaveSub(sub);PUSH.on=true;PUSH.sig=null;PUSH.retry=0;
+    toast('Phone alerts are on');
+  }catch(e){toast('Could not turn on phone alerts: '+(e?.message||e))}
+  acctPanel();
+}
+async function pushDisable(drop){
+  try{
+    const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+    if(sub){await ACC.sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}
+    if(!drop)await ACC.sb.rpc('sync_push_timers',{items:[]});
+  }catch{}
+  PUSH.on=false;PUSH.sig=null;
+  if(!drop){toast('Phone alerts are off');acctPanel()}
+}
+async function pushTest(){
+  const{data,error}=await ACC.sb.functions.invoke('send-timer-push',{body:{test:true}});
+  toast(error?'Test failed: '+(error.message||error):data?.sent?'Test sent. It should arrive on your phone in a few seconds.':'No device is registered yet. Turn alerts off and on again.');
+}
+async function pushTick(){
+  if(!PUSH.on||PUSH.busy||!ACC||Date.now()<PUSH.retry)return;
+  const want=pushWant(),sig=JSON.stringify(want.map(w=>w.key+'@'+w.fire_at).sort());
+  if(sig===PUSH.sig)return;
+  PUSH.busy=true;
+  try{
+    const{error}=await ACC.sb.rpc('sync_push_timers',{items:want});
+    if(error)throw error;
+    PUSH.sig=sig;PUSH.retry=0;
+    if(PUSH.warned===sig){PUSH.warned=null;toast('Back online: phone alerts are set for your timers')}
+  }catch{
+    PUSH.retry=Date.now()+10000;
+    if(want.length&&PUSH.warned!==sig){PUSH.warned=sig;toast('No connection: the phone alert for this timer is not set yet. It will be set when you are online again.')}
+  }
+  PUSH.busy=false;
+}
+function pushRow(){
+  if(!ACC||!PUSH.pub)return'';
+  if(!('PushManager' in window&&'Notification' in window))return'<div class="acrow"><span>Timer alerts</span><span>Open Benchmate from the Home Screen icon to turn these on</span></div>';
+  if(Notification.permission==='denied')return'<div class="acrow"><span>Timer alerts</span><span>Blocked in phone settings</span></div>';
+  return PUSH.on
+    ?'<div class="acrow"><span>Timer alerts</span><span>On</span></div><div class="row" style="margin-top:10px"><button data-x="pushtest:">Send test alert</button><button data-x="pushoff:">Turn off</button></div>'
+    :'<div class="acrow"><span>Timer alerts</span><span>Off</span></div><div class="row" style="margin-top:10px"><button class="pri" data-x="pushon:">Turn on timer alerts</button></div>';
+}
+addEventListener('online',()=>{PUSH.retry=0});
+
 /* ---------- live ticking ---------- */
 let lastBeep=0;
 function tick(){
@@ -2838,6 +2919,7 @@ function tick(){
   $('#strip').innerHTML=ts.map(({r,i,tm,left})=>{const over=tm.end&&left<=0;if(over)ringing=true;const x=r.steps[i];return`<div class="chip${over?' ring':''}"><b>${over?'Done':fmtT(left)}</b><span>${esc(x?.t||'')} · ${esc(r.title||r.pname)}</span>${over?`<button data-ack="${esc(r.id)}:${i}">Stop alarm</button>`:view!=='running'||curRun!==r.id?`<button data-goto="${esc(r.id)}">Open</button>`:''}</div>`}).join('');
   for(const el of document.querySelectorAll('[data-clock]')){const[rid,i]=el.dataset.clock.split(':');const tm=S.runs.get(rid)?.timers?.[i];if(!tm)continue;const left=tm.end?(tm.end-now)/1000:tm.left;el.textContent=left<=0?'Done':fmtT(left);el.classList.toggle('over',left<=0)}
   if(ringing&&now-lastBeep>2000){lastBeep=now;beep();navigator.vibrate?.([300,150,300])}
+  pushTick();
   document.title=ringing?'⏰ Timer done · Benchmate':ts.length?fmtT(ts[0].left)+' · Benchmate':'Benchmate';
 }
 setInterval(tick,500);
