@@ -511,14 +511,28 @@ async function connect(){
 function fmtT(sec){sec=Math.max(0,Math.round(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
 function fmtD(sec){if(!sec)return'';const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return[h&&h+' h',m&&m+' min',s&&s+' s'].filter(Boolean).join(' ')}
 const unitS={s:1,sec:1,m:60,min:60,h:3600,hr:3600};
+/* Free-text durations: "10 min", "10 dk", "30 sn", "2 saat", "1.5 h", "1 min 30 s", "5-10 min" (upper bound).
+   Several separate times on a line -> the longest. Text is left untouched. Bare "m", "M", "mM", "rpm", "/min" are not times. */
+const TIME_RE=/(?<![\p{L}\d.,\/])(\d+(?:[.,]\d+)?)(?:\s*[-\u2013]\s*(\d+(?:[.,]\d+)?))?\s*-?\s*(saniye|sekunden?|seconds?|secs?|sek|sn|s|minutes?|minuten?|mins?|dakika|dk|hours?|hrs?|hr|h|stunden?|std|saat)(?![\p{L}\d\/])/giu;
+const unitF=u=>/^(h|hr|hrs|hours?|std|stunden?|saat)$/i.test(u)?3600:/^(m|mins?|minutes?|minuten?|dk|dakika)$/i.test(u)?60:1;
+function detectTime(t){
+  let best=0,grp=0,lastEnd=-1,lastF=0,m;TIME_RE.lastIndex=0;
+  while((m=TIME_RE.exec(t))){
+    const f=unitF(m[3]),v=parseFloat((m[2]||m[1]).replace(',','.'))*f;
+    const join=lastEnd>=0&&f<lastF&&/^\s*(?:and|ve|und|,)?\s*$/i.test(t.slice(lastEnd,m.index));
+    grp=join?grp+v:v;lastEnd=m.index+m[0].length;lastF=f;if(grp>best)best=grp;
+  }
+  return Math.round(best);
+}
+const withTimes=st=>(st||[]).map(x=>!x.h&&!x.s&&detectTime(x.t)?{...x,s:detectTime(x.t)}:x);
 function parseSteps(txt){
   return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
     if(l.startsWith('#'))return{h:1,t:l.replace(/^#+\s*/,'')};
     const m=l.match(/\[\s*(\d+(?:[.,]\d+)?)\s*(s|sec|m|min|h|hr)\s*\]\s*$/i);
-    return m?{t:l.slice(0,m.index).trim(),s:Math.round(parseFloat(m[1].replace(',','.'))*unitS[m[2].toLowerCase()])}:{t:l,s:0};
+    return m?{t:l.slice(0,m.index).trim(),s:Math.round(parseFloat(m[1].replace(',','.'))*unitS[m[2].toLowerCase()])}:{t:l,s:detectTime(l)};
   });
 }
-function stepsToText(st){return(st||[]).map(x=>x.h?'# '+x.t:x.t+(x.s?` [${x.s%3600===0?x.s/3600+' h':x.s%60===0?x.s/60+' min':x.s+' s'}]`:'')).join('\n')}
+function stepsToText(st){return(st||[]).map(x=>x.h?'# '+x.t:x.t+(x.s&&detectTime(x.t)!==x.s?` [${x.s%3600===0?x.s/3600+' h':x.s%60===0?x.s/60+' min':x.s+' s'}]`:'')).join('\n')}
 const when=t=>t?new Date(t).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const realSteps=r=>(r.steps||[]).map((x,i)=>[x,i]).filter(([x])=>!x.h);
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.append(d);setTimeout(()=>d.remove(),3500)}
@@ -824,7 +838,7 @@ function recent(){const f=runs().filter(r=>r.status!=='running').sort((a,b)=>(b.
 function vProtos(){
   const p=protos();
   return`<div class="row"><h2 style="margin-right:auto">Protocols</h2><button class="pri" data-new="1">New protocol</button></div>
-  ${p.length?`<div class="list">${p.map(x=>{const st=(x.steps||[]).filter(s=>!s.h),tot=st.reduce((a,s)=>a+(s.s||0),0);return`<button class="item" data-open="${esc(x.id)}"><div><div class="t">${esc(x.name)}</div><div class="m">${st.length} steps${tot?' · timers '+esc(fmtD(tot)):''}</div></div>${x.cat?`<span class="tag">${esc(x.cat)}</span>`:''}</button>`}).join('')}</div>`:`<div class="empty">No protocols yet. Press New protocol and paste your steps, one per line.</div>`}
+  ${p.length?`<div class="list">${p.map(x=>{const st=withTimes(x.steps).filter(s=>!s.h),tot=st.reduce((a,s)=>a+(s.s||0),0);return`<button class="item" data-open="${esc(x.id)}"><div><div class="t">${esc(x.name)}</div><div class="m">${st.length} steps${tot?' · timers '+esc(fmtD(tot)):''}</div></div>${x.cat?`<span class="tag">${esc(x.cat)}</span>`:''}</button>`}).join('')}</div>`:`<div class="empty">No protocols yet. Press New protocol and paste your steps, one per line.</div>`}
   ${syncNote()}`;
 }
 function vProto(){
@@ -836,7 +850,7 @@ function vProto(){
   ${(p.mix||[]).length?mixCard(p.mix,mixSt.n,mixSt.extra,'p:'+p.id):''}
   ${histHtml(p)}
   <div class="row" style="margin:14px 0 18px"><button class="tape" data-start="${esc(p.id)}">Start run</button><button data-edit="${esc(p.id)}">Edit</button><button data-dup="${esc(p.id)}">Duplicate</button><button class="ghost" data-del="${esc(p.id)}" style="color:var(--red)">Delete</button></div>
-  <ol class="steps">${(p.steps||[]).map(x=>x.h?`<li class="sec">${esc(x.t)}</li>`:`<li class="step"><span class="n">${++n}</span><div class="txt">${esc(x.t)}${x.s?` <span class="tag mid">${esc(fmtD(x.s))}</span>`:''}</div></li>`).join('')}</ol>`;
+  <ol class="steps">${withTimes(p.steps).map(x=>x.h?`<li class="sec">${esc(x.t)}</li>`:`<li class="step"><span class="n">${++n}</span><div class="txt">${esc(x.t)}${x.s?` <span class="tag mid">${esc(fmtD(x.s))}</span>`:''}</div></li>`).join('')}</ol>`;
 }
 function vEdit(){
   const d=editDraft;
@@ -848,7 +862,7 @@ function vEdit(){
   <p class="hint" style="margin:0 0 6px">One reagent per line: name | amount | unit, for example <code>10x buffer | 2.5 | µL</code>. Amounts are per reaction.</p>
   <textarea id="e-mix" placeholder="10x buffer | 2.5 | µL&#10;dNTPs 10 mM | 0.5 | µL&#10;Water | 19.875 | µL">${esc(d.mix)}</textarea>
   <label for="e-steps">Steps, one per line</label>
-  <p class="hint" style="margin:0 0 6px">Add a timer by ending a line with [10 min], [30 s] or [1.5 h]. Start a line with # to make a section heading.</p>
+  <p class="hint" style="margin:0 0 6px">Timers are picked up from the text: write 10 min, 30 s, 1.5 h, 2 saat, 10 dk, 30 sn (a range like 5-10 min uses the longer value; with several times the longest wins). To set one explicitly, end the line with [10 min]. Start a line with # to make a section heading.</p>
   <textarea id="e-steps" style="min-height:260px" placeholder="# Lysis&#10;Resuspend pellet in 250 µL P1&#10;Add 250 µL P2, invert 6x, wait [5 min]">${esc(d.text)}</textarea>
   <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save protocol</button><button type="button" data-cancel="1">Cancel</button></div></form>`;
 }
@@ -2930,7 +2944,7 @@ function upd(id,fn){const r=S.runs.get(id);if(!r)return;const c=JSON.parse(JSON.
 function startRun(pid,link){
   const p=S.protocols.get(pid);if(!p)return;
   dialog(`<h3>Start ${esc(p.name)}</h3><form id="sf"><label for="s-title">Run name or sample (optional)</label><input id="s-title" value="${esc(link?.title||'')}" placeholder="e.g. pUC19 clone 3, 16 Dec"><div class="row" style="margin-top:16px"><button class="pri" type="submit">Start</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{
-    const r={id:uid(),pid:p.id,pname:p.name,pver:p.ver||1,title:f.querySelector('#s-title').value.trim(),steps:p.steps||[],mix:p.mix||[],mixN:mixSt.n,mixX:mixSt.extra,lots:(p.mix||[]).filter(x=>!/water|h2o/i.test(x.n)).map(x=>({n:x.n,l:''})),samples:'',dev:'',photos:[],done:{},timers:{},notes:'',status:'running',started:Date.now()};
+    const r={id:uid(),pid:p.id,pname:p.name,pver:p.ver||1,title:f.querySelector('#s-title').value.trim(),steps:withTimes(p.steps),mix:p.mix||[],mixN:mixSt.n,mixX:mixSt.extra,lots:(p.mix||[]).filter(x=>!/water|h2o/i.test(x.n)).map(x=>({n:x.n,l:''})),samples:'',dev:'',photos:[],done:{},timers:{},notes:'',status:'running',started:Date.now()};
     curRun=r.id;view='running';location.hash='running';save('runs',r);
     if(link)upd2('plans',link.p,c=>{const it=(c.items||[]).find(x=>x.id===link.i);if(it)it.runId=r.id});
   });
