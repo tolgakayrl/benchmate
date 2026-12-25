@@ -255,6 +255,23 @@ h2{font-size:clamp(24px,6vw,27px)}
   .hide-d{display:none!important}.show-d{display:block}
 }
 body[data-view=today] #strip .chip:not(.ring){display:none}
+.mg .wide{grid-column:1/-1}
+.mg .card h3{margin-top:0}
+.qn textarea{min-height:64px}
+.chips{gap:6px;margin:8px 0}
+.chips button{min-height:36px;border-radius:999px;padding:0 12px;font-size:14px}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chips small{opacity:.7;font-weight:500}
+.qn-to{margin:8px 0 0}.qn-to button{min-height:32px}
+.tl{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--cl);font-weight:600;overflow-wrap:anywhere}
+.tl>div:first-child{flex:1}.tl .m,.pp .m{font-weight:400;color:var(--mute);font-size:13px}
+.tl .pill{border:0;min-height:0;cursor:pointer;margin-top:4px}
+.tb{display:flex;flex-direction:column;align-items:flex-end}
+.pp{padding:11px 0;border-top:1px solid var(--cl)}
+.pp a{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere;display:block}
+.pp button{min-height:36px;padding:0}
+.ask{background:var(--tape);color:var(--tapeink);border-radius:14px;padding:12px;margin:8px 0}
+.ask .row{margin-top:8px}
 </style>
 </head>
 <body>
@@ -276,6 +293,7 @@ body[data-view=today] #strip .chip:not(.ring){display:none}
 <nav id="tabs" aria-label="Main"></nav>
 <dialog id="dlg"></dialog>
 <input type="file" id="pf" accept="image/*" hidden>
+<input type="file" id="qn-file" accept="image/*" hidden>
 <input type="file" id="im-cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="im-file" accept="image/*" multiple hidden>
 <input type="file" id="bk-file" accept="application/json,.json" hidden>
@@ -285,8 +303,8 @@ body[data-view=today] #strip .chip:not(.ring){display:none}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const S={protocols:new Map(),runs:new Map(),calcs:new Map(),boxes:new Map(),stock:new Map(),plans:new Map(),images:new Map(),recipes:new Map(),strains:new Map(),abs:new Map(),qruns:new Map()};
-const COLS=['protocols','runs','calcs','boxes','stock','plans','images','recipes','strains','abs','qruns'];
+const S={protocols:new Map(),runs:new Map(),calcs:new Map(),boxes:new Map(),stock:new Map(),plans:new Map(),images:new Map(),recipes:new Map(),strains:new Map(),abs:new Map(),qruns:new Map(),notes:new Map(),topics:new Map(),papers:new Map()};
+const COLS=['protocols','runs','calcs','boxes','stock','plans','images','recipes','strains','abs','qruns','notes','topics','papers'];
 let calcDraft=null,calcStale=false;
 let lastSave=0,ACC=null;
 const THEMES=['auto','light','dark'];
@@ -812,6 +830,7 @@ function vRunning(){
   ${others.length?`<div class="row" style="margin-bottom:14px"><span class="hint">Also running:</span>${others.map(o=>`<button data-switch="${esc(o.id)}">${esc(o.title||o.pname)}</button>`).join('')}</div>`:''}
   ${(r.mix||[]).length?`<details class="card" open style="padding-top:0;padding-bottom:6px"><summary>Master mix</summary>${mixCard(r.mix,r.mixN??mixSt.n,r.mixX??mixSt.extra,'r:'+r.id).replace('<div class="card"','<div').replace('<h3>Master mix</h3>','')}</details>`:''}
   <ol class="steps">${(r.steps||[]).map((x,i)=>x.h?`<li class="sec">${esc(x.t)}</li>`:stepHtml(r,x,i,i===cur)).join('')}</ol>
+  ${runNotes(r.id)}
   ${detailsHtml(r)}
   <label for="rnote">Notes</label><textarea id="rnote" placeholder="e.g. used 2 µL template, annealing at 58 °C">${esc(r.notes)}</textarea>
   <div class="row" style="margin-top:16px"><button class="pri" data-finish="${esc(r.id)}">Finish run</button><button class="danger" data-abort="${esc(r.id)}">Discard run</button><button class="ghost" id="wake">Keep screen on</button></div>`;
@@ -880,7 +899,7 @@ function logItem(r){
   const st=realSteps(r),nd=st.filter(([,i])=>r.done?.[i]).length,dur=r.ended&&r.started?(r.ended-r.started)/1000:0;
   const oc={worked:['ok','Worked'],partly:['mid','Partly'],failed:['bad','Failed']}[r.outcome];
   return`<details class="log"><summary><div style="flex:1"><div style="font:700 17px Inter,sans-serif">${esc(r.title||r.pname)}</div><div class="hint">${esc(when(r.started))}${r.title?' · '+esc(r.pname):''}${r.pver?' · v'+r.pver:''}</div></div>${oc?`<span class="tag ${oc[0]}">${oc[1]}</span>`:''}</summary>
-  <div class="body"><p class="hint" style="margin:0">${nd}/${st.length} steps done${dur?' · took '+esc(fmtD(Math.round(dur/60)*60)||'under a minute'):''}</p>${runDetails(r)}${r.notes?`<pre class="plain">${esc(r.notes)}</pre>`:'<p class="hint">No notes.</p>'}${thumbs(r)}${linkedImgs(r)}${aiHtml(r)}
+  <div class="body"><p class="hint" style="margin:0">${nd}/${st.length} steps done${dur?' · took '+esc(fmtD(Math.round(dur/60)*60)||'under a minute'):''}</p>${runDetails(r)}${r.notes?`<pre class="plain">${esc(r.notes)}</pre>`:'<p class="hint">No notes.</p>'}${thumbs(r)}${linkedImgs(r)}${runNotes(r.id)}${aiHtml(r)}
   <div class="row"><button data-lnote="${esc(r.id)}">Edit notes</button><button data-photo="${esc(r.id)}">Add photo</button>${r.outcome&&r.outcome!=='worked'?`<button data-x="trrun:${esc(r.id)}">Troubleshoot</button>`:''}<button data-export="${esc(r.id)}">Export</button><button data-ask="${esc(r.id)}">${AIB}</button><button data-rerun="${esc(r.pid)}">Run again</button><button class="ghost" data-ldel="${esc(r.id)}" style="color:var(--red)">Delete</button></div></div></details>`;
 }
 function mdCell(s){return String(s??'').replace(/\|/g,'\\|').replace(/\n/g,' ')}
@@ -901,6 +920,8 @@ function mdRun(r){
   (r.steps||[]).forEach((x,j)=>{if(x.h)L.push('',`### ${x.t}`,'');else{i++;L.push(`- [${r.done?.[j]?'x':' '}] ${i}. ${x.t}${x.s?' ('+fmtD(x.s)+')':''}`)}});
   if(r.dev)L.push('','## Deviations from the protocol','',r.dev);
   if(r.notes)L.push('','## Result and notes','',r.notes);
+  const qn=noteList().filter(n=>n.runId===r.id).reverse();
+  if(qn.length)L.push('','## Quick notes','',...qn.map(n=>`- ${noteMeta(n)}: ${n.text||'(photo)'}`));
   if(r.ai)L.push('','## Assistant notes (AI-generated, not verified)','',r.ai.text);
   if((r.photos||[]).length)L.push('',`_${r.photos.length} photo(s) attached in Benchmate._`);
   return L.join('\n')+'\n';
@@ -1055,12 +1076,220 @@ function vToday(){
   const ph=S.images.size+runs().reduce((n,x)=>n+(x.photos||[]).length,0);
   const act=a.length,dn=due.length;
   window.__sub=new Date().toLocaleDateString('en-GB',{weekday:'long'})+' · '+act+' run'+(act===1?'':'s')+' in progress · '+dn+' task'+(dn===1?'':'s')+' due';
-  const tools=NAV.slice(1).map(([g,l])=>`<div class="gh">${g}</div><div class="tg">${l.map(([k,n])=>`<a href="#${k}">${NIC(k)}${n}</a>`).join('')}</div>`).join('');
   return`<h2 class="hide-d" style="margin:2px 0 12px">Today</h2>
-  <div class="mg">${run}<div class="card"><h3>Today</h3>${plan}</div><div class="card"><h3>Needs attention</h3>${al.join('')||'<p class="hint">All clear.</p>'}</div></div>
-  <div class="m3 hide-m"><div class="card"><span class="k">Protocols</span><b>${S.protocols.size}</b><span class="hint">in your library</span></div><div class="card"><span class="k">Last qPCR</span><b style="font-size:20px;padding:6px 0 4px">${lq?esc(lq.name):'None yet'}</b><span class="hint">${lq?esc(when(lq.t)):'Save an analysis in qPCR'}</span></div><div class="card"><span class="k">Photos</span><b>${ph}</b><span class="hint">gels, plates, images</span></div></div>
-  <div class="hide-d">${tools}</div>`;
+  <div class="mg">${noteCard()}${run}<div class="card"><h3>Today</h3>${plan}</div>${prepCard()}${cellCard()}<div class="card"><h3>Needs attention</h3>${al.join('')||'<p class="hint">All clear.</p>'}</div>${paperCard()}</div>
+  <div class="m3 hide-m"><div class="card"><span class="k">Protocols</span><b>${S.protocols.size}</b><span class="hint">in your library</span></div><div class="card"><span class="k">Last qPCR</span><b style="font-size:20px;padding:6px 0 4px">${lq?esc(lq.name):'None yet'}</b><span class="hint">${lq?esc(when(lq.t)):'Save an analysis in qPCR'}</span></div><div class="card"><span class="k">Photos</span><b>${ph}</b><span class="hint">gels, plates, images</span></div></div>`;
 }
+
+/* ---------- Today: quick note ---------- */
+let noteDraft='',noteLoose=false;
+const PHRASES=['Spilled','Ran longer','Repeat','Looks good'];
+const noteList=()=>[...S.notes.values()].sort((a,b)=>b.t-a.t);
+function noteTarget(){const r=active()[0];if(!r||noteLoose)return null;const st=realSteps(r),i=st.findIndex(([,j])=>!r.done?.[j]);return{r,step:i<0?st.length:i+1}}
+const notePhoto=n=>n.ph?`<div class="thumbs"><img data-ph="${esc(n.ph)}" data-big="${esc(n.ph)}" alt="Note photo"></div>`:'';
+const noteMeta=n=>(n.runId&&S.runs.get(n.runId)&&n.step?'Step '+n.step+' · ':'')+when(n.t);
+function noteCard(){
+  const tg=noteTarget(),run=active()[0],name=tg&&(tg.r.title||tg.r.pname);
+  const loose=noteList().filter(n=>!S.runs.has(n.runId));
+  return`<div class="card qn wide"><textarea id="qn-t" rows="2" placeholder="What’s on your mind?" aria-label="Quick note">${esc(noteDraft)}</textarea>
+  <div class="row chips">${PHRASES.map(x=>`<button data-t="phrase:${x}">${x}</button>`).join('')}</div>
+  <div class="row"><button data-t="nphoto:">Photo</button><button class="pri" data-t="nsave:" style="margin-left:auto">Save</button></div>
+  ${run?`<p class="hint qn-to">${tg?`Saves to ${esc(name)}, step ${tg.step}`:'Saves as a loose note'} <button class="ghost" data-t="ndetach:">${tg?'Don’t attach':'Attach to the run'}</button></p>`:''}
+  ${loose.length?`<div class="sec">Loose notes</div>${loose.slice(0,5).map(n=>`<div class="tl"><div>${esc(n.text||'Photo')}<div class="m">${esc(when(n.t))}</div>${notePhoto(n)}</div><button class="ghost" data-t="nopen:${esc(n.id)}">Sort</button></div>`).join('')}${loose.length>5?`<p class="hint">+ ${loose.length-5} older</p>`:''}`:''}</div>`;
+}
+function runNotes(rid){
+  const l=noteList().filter(n=>n.runId===rid).reverse();
+  return l.length?`<div class="card"><h3>Quick notes</h3>${l.map(n=>`<div class="tl"><div>${esc(n.text||'Photo')}<div class="m">${esc(noteMeta(n))}</div>${notePhoto(n)}</div><button class="ghost" data-t="nopen:${esc(n.id)}">Sort</button></div>`).join('')}</div>`:'';
+}
+function addNote(text,ph){
+  const tg=noteTarget();
+  save('notes',{id:uid(),text,ph:ph||'',t:Date.now(),runId:tg?tg.r.id:'',step:tg?tg.step:0});
+  toast(tg?'Saved to '+(tg.r.title||tg.r.pname):'Note saved');
+}
+async function addNotePhoto(file){
+  if(!file||photoBlock())return;
+  try{
+    const d=await shrink(file),id=uid();
+    if(mode==='db')await DB.doc('photos/'+id).set({d,t:Date.now()});
+    else{try{localStorage.setItem('lb.ph.'+id,JSON.stringify(d))}catch{throw new Error('Browser storage is full')}}
+    PH.set(id,d);const text=noteDraft.trim();noteDraft='';addNote(text,id);
+  }catch(e){toast('Photo not saved: '+(e?.message||e))}
+}
+function noteDialog(n){
+  const rs=runs().sort((a,b)=>(b.started||0)-(a.started||0)).slice(0,15);
+  dialog(`<h3>Note</h3><form><textarea id="nt-t">${esc(n.text)}</textarea>${notePhoto(n)}
+  <label for="nt-r">Belongs to</label><select id="nt-r"><option value="">No run (loose note)</option>${rs.map(r=>`<option value="${esc(r.id)}"${r.id===n.runId?' selected':''}>${esc(r.title||r.pname)} · ${esc(when(r.started))}</option>`).join('')}</select>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-t="ntask:${esc(n.id)}">Make it tomorrow’s task</button><button type="button" class="danger" data-t="ndel:${esc(n.id)}">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const rid=f.querySelector('#nt-r').value;
+    save('notes',{...n,text:f.querySelector('#nt-t').value.trim(),runId:rid,step:rid===n.runId?n.step:0});
+  });
+  hydratePhotos();
+}
+const tomorrow=()=>ymd(addDays(todayStr(),1));
+function noteToTask(n){
+  const day=tomorrow(),id='notes-'+day,old=S.plans.get(id);
+  const pl=old?JSON.parse(JSON.stringify(old)):{id,name:'From quick notes',start:day,items:[]};
+  pl.items.push({id:uid(),day:0,ord:pl.items.length,title:n.text||'Look at photo note',note:'',pid:'',done:false});
+  pl.updated=Date.now();save('plans',pl);remove('notes',n.id);toast('Added to tomorrow');
+}
+
+/* ---------- Today: prepare for tomorrow ---------- */
+/* Typical bench habits by keyword in the task title; only a reminder, not a protocol. */
+const PREP=[[/miniprep|midiprep/i,'Start the overnight culture'],[/transform/i,'Check selection plates and competent cells, warm SOC'],[/ligat/i,'Check ligase buffer and have insert and vector ready'],[/digest/i,'Check enzymes, buffer and DNA concentration'],[/pcr/i,'Check primers, polymerase and dNTPs'],[/\bgel\b|agarose/i,'Check running buffer, agarose and ladder'],[/western|blot|sds/i,'Check buffers, membrane and antibodies'],[/transfect/i,'Seed the cells'],[/culture|colon/i,'Prepare medium with antibiotic']];
+function prepRows(){
+  const day=tomorrow(),out=[],st=stItems().filter(x=>{const s=stStatus(x);return s.includes('low')||s.includes('expired')});
+  for(const pl of plans())for(const it of pl.items||[]){
+    if(it.done||taskDue(pl,it)!==day)continue;
+    const p=it.pid&&S.protocols.get(it.pid),hint=PREP.find(([re])=>re.test(it.title))?.[1];
+    const words=[it.title,it.note,...(p?.mix||[]).map(x=>x.n)].join(' | ').toLowerCase();
+    const low=st.filter(x=>{const n=String(x.name||'').toLowerCase().trim();return n.length>2&&words.includes(n)});
+    out.push({pl,it,hint,low});
+  }
+  return out;
+}
+function prepCard(){
+  const l=prepRows();
+  return`<div class="card"><h3>Prepare for tomorrow</h3>${l.map(({pl,it,hint,low})=>`<div class="tl"><div>${esc(hint||'Get ready: '+it.title)}<div class="m">For: ${esc(it.title)} · ${esc(pl.name)}</div>${low.map(x=>`<button class="pill am" data-go="lab/stock">${stStatus(x).includes('expired')?'Expired':'Low'}: ${esc(x.name)}</button> `).join('')}</div>${it.prepped===todayStr()?`<button class="ghost" data-t="prep:${esc(pl.id)}:${esc(it.id)}">✓ Ready</button>`:`<button data-t="prep:${esc(pl.id)}:${esc(it.id)}">Done</button>`}</div>`).join('')||'<p class="hint">Nothing planned for tomorrow.</p>'}</div>`;
+}
+
+/* ---------- Today: cell care ---------- */
+const daysSince=d=>Math.round((new Date(todayStr()+'T00:00:00')-new Date(d+'T00:00:00'))/864e5);
+const dueText=d=>d<0?'Overdue '+-d+' d':d===0?'Today':d===1?'Tomorrow':'In '+d+' days';
+function cellRows(){
+  return cgItems().filter(c=>c.type==='Cell line').map(c=>{
+    const due=(every,from)=>+every>0&&from?+every-daysSince(from):null;
+    const pass=due(c.every,c.pdate),feed=due(c.feed,[c.fdate,c.pdate].filter(Boolean).sort().pop());
+    const next=pass!==null&&(feed===null||pass<=feed)?{what:'Passage',d:pass}:feed!==null?{what:'Medium change',d:feed}:null;
+    return{c,next};
+  }).sort((a,b)=>(a.next?.d??99)-(b.next?.d??99));
+}
+function cellCard(){
+  const l=cellRows();
+  return`<div class="card"><h3>Cell care</h3>${l.map(({c,next})=>`<div class="tl"><div>${esc(c.name)}${c.passage!==''&&c.passage!=null?` <span class="tag grp">P${esc(c.passage)}</span>`:''}<div class="m">${c.pdate?'Last split '+esc(dayLabel(c.pdate,0)):'No split date yet'}${next?' · '+next.what:''}</div>${next?`<span class="pill${next.d<=0?' am':''}">${dueText(next.d)}</span>`:'<span class="m">Set how often under Edit to get reminders</span>'}</div>
+  <div class="tb">${next&&next.d<=1?`<button data-t="${next.what==='Passage'?'split':'fed'}:${esc(c.id)}">${next.what==='Passage'?'Passaged':'Changed'}</button>`:''}<button class="ghost" data-t="cell:${esc(c.id)}">Edit</button></div></div>`).join('')||'<p class="hint">Add your cell lines in the Catalog to get passage and medium reminders.</p><div class="row"><button data-go="lab/catalog">Open Catalog</button></div>'}</div>`;
+}
+
+/* ---------- Today: new papers (Europe PMC, free, no key) ---------- */
+const EPMC='https://www.ebi.ac.uk/europepmc/webservices/rest/search';
+const BROAD=2000; // a topic with more matching papers than this counts as broad
+const topics=()=>[...S.topics.values()].filter(t=>t.id!=='week').sort((a,b)=>a.added-b.added);
+const lastSunday=()=>ymd(addDays(todayStr(),-new Date().getDay()));
+const askDue=()=>(S.topics.get('week')?.asked||'')<lastSunday();
+let topicSel=null;
+const phrase=s=>'"'+String(s).replace(/["\\]/g,' ').trim()+'"';
+const words=s=>String(s).replace(/["\\():\[\]]/g,' ').split(/\s+/).filter(Boolean);
+async function epmc(query,size,core){
+  const r=await fetch(EPMC+'?'+new URLSearchParams({query,format:'json',pageSize:size,resultType:core?'core':'lite'}));
+  if(!r.ok)throw new Error('search '+r.status);
+  const j=await r.json();if(j.errMsg)throw new Error(j.errMsg);
+  return{n:j.hitCount||0,list:j.resultList?.result||[]};
+}
+const plain=s=>String(s||'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/<[^>]*>/g,'').replace(/&amp;/g,'&');
+function paper(x){
+  return{id:(x.source+'-'+x.id).replace(/[^A-Za-z0-9-]/g,'-'),title:plain(x.title),journal:x.source==='PPR'?'Preprint':(x.journalTitle||x.journalInfo?.journal?.title||''),date:x.firstPublicationDate||x.pubYear||'',url:x.doi?'https://doi.org/'+x.doi:'https://europepmc.org/article/'+encodeURIComponent(x.source)+'/'+encodeURIComponent(x.id),review:/review/i.test(x.pubType||(x.pubTypeList?.pubType||[]).join(' '))};
+}
+/* Subtopics of a broad topic: the keywords its reviews use most. */
+function subtopics(list,name){
+  const skip=/^(humans?|animals?|review|structural biology)$/i,key=words(name).join('').toLowerCase().replace(/-/g,''),n={};
+  for(const x of list)for(const k of new Set((x.keywordList?.keyword||[]).map(k=>plain(k).trim().toLowerCase()))){
+    const flat=k.replace(/[^a-z0-9]/g,'');
+    if(k.length<4||k.length>32||skip.test(k)||flat.includes(key.replace(/[^a-z0-9]/g,''))||/cryo|electron microscop/.test(k)&&/cryo/i.test(name))continue;
+    n[k]=(n[k]||0)+1;
+  }
+  return Object.entries(n).filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0]);
+}
+const sigT=t=>JSON.stringify([t.name,t.mode||'auto',t.wider||'',t.narrow||[]]);
+async function fetchTopic(t){
+  const nar=(t.narrow||[]).map(x=>' AND TITLE_ABS:'+phrase(x)).join('');
+  const now=todayStr(),upto=` AND FIRST_PDATE:[1900-01-01 TO ${now}]`;
+  let base='TITLE_ABS:'+phrase(t.name)+nar;
+  let first=await epmc(base+upto+' sort_date:y',6);
+  if(!first.n&&words(t.name).length>1){base=words(t.name).map(w=>'TITLE_ABS:'+phrase(w)).join(' AND ')+nar;first=await epmc(base+upto+' sort_date:y',6)}
+  const broad=t.mode==='learn'||(t.mode!=='new'&&first.n>BROAD);
+  const out={at:Date.now(),sig:sigT(t),n:first.n,broad,list:[],reviews:[],subs:[],wider:[]};
+  if(broad){
+    const title='TITLE:'+phrase(t.name)+nar+' AND PUB_TYPE:"Review"';
+    const[top,recent]=await Promise.all([epmc(title+' sort_cited:y',2),epmc(title+` AND FIRST_PDATE:[${+now.slice(0,4)-4}-01-01 TO ${now}] sort_cited:y`,40,true)]);
+    const seen=new Set();
+    out.reviews=[...recent.list.slice(0,3),...top.list].map(paper).filter(p=>!seen.has(p.id)&&seen.add(p.id)).slice(0,4);
+    out.subs=subtopics(recent.list,t.name).filter(x=>!(t.narrow||[]).includes(x));
+    out.list=first.list.slice(0,2).map(paper);
+  }else{
+    out.list=first.list.map(paper);
+    if(t.wider&&!out.list.some(p=>isNew(p)))out.wider=(await epmc('TITLE_ABS:'+phrase(t.wider)+upto+' sort_date:y',3)).list.map(paper);
+  }
+  return out;
+}
+const isNew=p=>p.date.length===10&&daysSince(p.date)<=7;
+const feeds=LS.get('feeds',{}),busy=new Set(),failed={};
+function loadTopic(t){
+  const f=feeds[t.id];
+  if((f&&f.sig===sigT(t)&&Date.now()-f.at<12*36e5)||busy.has(t.id)||Date.now()-(failed[t.id]||0)<6e4)return;
+  busy.add(t.id);
+  fetchTopic(t).then(r=>{feeds[t.id]=r;delete failed[t.id];LS.set('feeds',feeds)},()=>{failed[t.id]=Date.now()}).finally(()=>{busy.delete(t.id);if(view==='today')render()});
+}
+function paperRow(p){
+  const saved=S.papers.has(p.id);
+  return`<div class="pp"><a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a><div class="m">${isNew(p)?'<span class="pill">New</span> ':''}${p.review?'<span class="tag grp">Review</span> ':''}${[p.journal,p.date].filter(Boolean).map(esc).join(' · ')}</div><button class="ghost" data-t="later:${esc(p.id)}">${saved?'✓ Saved':'Read later'}</button></div>`;
+}
+function paperCard(){
+  const ts=topics(),sel=ts.find(t=>t.id===topicSel)||ts[0];
+  if(sel)loadTopic(sel);
+  const f=sel&&feeds[sel.id],ok=f&&f.sig===sigT(sel);
+  const later=[...S.papers.values()].sort((a,b)=>b.saved-a.saved);
+  let body='';
+  if(sel){
+    if(!ok)body=failed[sel.id]?`<p class="hint">Could not reach the paper search. It needs internet; it will try again.</p>`:'<p class="hint">Looking for papers…</p>';
+    else if(f.broad)body=`<p class="hint">Broad topic (${f.n.toLocaleString('en-GB')} papers), so reviews come first.</p>${f.subs.length?`<p class="hint" style="margin-bottom:4px">Narrow it down:</p><div class="row chips">${f.subs.map(x=>`<button data-t="narrow:${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}<div class="sec">Start with these reviews</div>${f.reviews.map(paperRow).join('')||'<p class="hint">No reviews found.</p>'}<div class="sec">Latest</div>${f.list.map(paperRow).join('')}`;
+    else body=`${f.list.length?(f.list.some(isNew)?'':'<p class="hint">Nothing new in the last 7 days. These are the latest ones.</p>')+f.list.map(paperRow).join(''):'<p class="hint">No papers match. Try another spelling or a wider term.</p>'}${f.wider.length?`<div class="sec">From ${esc(sel.wider)}</div>${f.wider.map(paperRow).join('')}`:''}`;
+  }
+  return`<div class="card wide"><h3>New papers for you</h3>
+  ${askDue()?`<div class="ask"><b>What are you following in the literature this week?</b><div class="row">${ts.length?'<button class="pri" data-t="week:">Same as last week</button>':''}<button${ts.length?'':' class="pri"'} data-t="tnew:">Add a topic</button></div></div>`:''}
+  <div class="row chips">${ts.map(t=>`<button class="${t===sel?'on':''}" data-t="tsel:${esc(t.id)}">${esc(t.name)}${feeds[t.id]?` <small>${feeds[t.id].broad?'broad':'specific'}</small>`:''}</button>`).join('')}<button data-t="tnew:">+ Topic</button></div>
+  ${sel?`${(sel.narrow||[]).length?`<div class="row chips">${sel.narrow.map(x=>`<button class="on" data-t="widen:${esc(x)}">${esc(x)} ✕</button>`).join('')}</div>`:''}<button class="ghost" data-t="tedit:${esc(sel.id)}">Edit topic</button>${body}`:'<p class="hint">For example “GPR139” or “cryo-EM”.</p>'}
+  ${later.length?`<details><summary class="sec">Read later (${later.length})</summary>${later.map(paperRow).join('')}</details>`:''}</div>`;
+}
+function topicDialog(t){
+  dialog(`<h3>${t?'Edit topic':'New topic'}</h3><form><label for="tp-n">Topic</label><input id="tp-n" required value="${esc(t?.name)}" placeholder="e.g. GPR139, cryo-EM">
+  <label for="tp-w">Wider area (optional, shown when nothing is new)</label><input id="tp-w" value="${esc(t?.wider)}" placeholder="e.g. GPCR deorphanization">
+  <label for="tp-m">Show</label><select id="tp-m">${[['auto','Automatic (by how broad the topic is)'],['new','Newest papers'],['learn','Learning: reviews first']].map(([v,l])=>`<option value="${v}"${v===(t?.mode||'auto')?' selected':''}>${l}</option>`).join('')}</select>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button>${t?`<button type="button" class="danger" data-t="tdel:${esc(t.id)}">Remove</button>`:''}<button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const g=i=>f.querySelector(i).value.trim(),name=g('#tp-n');if(!words(name).length)return;
+    const o={id:t?.id||uid(),added:t?.added||Date.now(),name,wider:g('#tp-w'),mode:g('#tp-m'),narrow:t&&t.name===name?t.narrow||[]:[]};
+    topicSel=o.id;save('topics',{id:'week',asked:todayStr()});save('topics',o);
+  });
+}
+
+/* ---------- Today: actions ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest?.('[data-t]');if(!el)return;
+  const s=el.dataset.t,i=s.indexOf(':'),a=s.slice(0,i),v=s.slice(i+1);
+  const redraw=()=>{document.activeElement?.blur();render()};
+  const sel=topics().find(t=>t.id===topicSel)||topics()[0];
+  if(a==='phrase'){noteDraft=(noteDraft.trim()?noteDraft.trim()+', '+v.toLowerCase():v);const t=$('#qn-t');if(t)t.value=noteDraft}
+  else if(a==='nsave'){const text=noteDraft.trim();if(!text){toast('Write something first');return}noteDraft='';document.activeElement?.blur();addNote(text)}
+  else if(a==='nphoto'){if(photoBlock())return;const f=$('#qn-file');f.value='';f.click()}
+  else if(a==='ndetach'){noteLoose=!noteLoose;redraw()}
+  else if(a==='nopen'){const n=S.notes.get(v);if(n)noteDialog(n)}
+  else if(a==='ntask'){const n=S.notes.get(v);$('#dlg').close();if(n)noteToTask(n)}
+  else if(a==='ndel'){const n=S.notes.get(v);$('#dlg').close();if(n){if(n.ph)dropPhoto(n.ph);remove('notes',v)}}
+  else if(a==='prep'){const[p,id]=v.split(':');upd2('plans',p,c=>{const it=c.items.find(x=>x.id===id);if(it)it.prepped=it.prepped===todayStr()?'':todayStr()})}
+  else if(a==='split'){const c=S.strains.get(v);dialog(`<h3>Passaged ${esc(c?.name)} today?</h3><p class="hint">The passage number goes up by one and the date becomes today.</p><form><div class="row"><button class="pri" type="submit">Yes, passaged</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>upd2('strains',v,x=>{if(x.passage!==''&&x.passage!=null)x.passage=String(+x.passage+1);x.pdate=todayStr();x.fdate=todayStr()}))}
+  else if(a==='fed'){upd2('strains',v,x=>{x.fdate=todayStr()});toast('Medium change noted')}
+  else if(a==='cell'){const c=S.strains.get(v);if(c)cgDialog(c)}
+  else if(a==='week'){save('topics',{id:'week',asked:todayStr()})}
+  else if(a==='tnew')topicDialog(null);
+  else if(a==='tedit'){const t=S.topics.get(v);if(t)topicDialog(t)}
+  else if(a==='tdel'){$('#dlg').close();delete feeds[v];remove('topics',v)}
+  else if(a==='tsel'){topicSel=v;redraw()}
+  else if((a==='narrow'||a==='widen')&&sel){save('topics',{...sel,narrow:a==='narrow'?[...(sel.narrow||[]),v]:(sel.narrow||[]).filter(x=>x!==v)})}
+  else if(a==='later'){
+    if(S.papers.has(v))remove('papers',v);
+    else{const p=Object.values(feeds).flatMap(f=>[...f.list,...f.reviews,...f.wider]).find(x=>x.id===v);if(p)save('papers',{...p,saved:Date.now()})}
+  }
+});
+document.addEventListener('input',e=>{if(e.target.id==='qn-t')noteDraft=e.target.value});
+document.addEventListener('change',e=>{if(e.target.id==='qn-file')addNotePhoto(e.target.files?.[0])});
 
 /* ---------- Links: outside sites by purpose ---------- */
 const LINKS=[
@@ -1619,7 +1848,7 @@ function stepDialog(pl,it){
   <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button>${it?`<button type="button" class="danger" data-plidel="${esc(pl.id)}:${esc(it.id)}">Delete step</button>`:''}<button type="button" data-close="1">Cancel</button></div></form>`,f=>{
     const o=JSON.parse(JSON.stringify(pl));o.items=o.items||[];
     const pid=f.querySelector('#ps-p').value,pn=S.protocols.get(pid)?.name,ti=f.querySelector('#ps-t').value.trim()||pn||'Step';
-    const row={id:it?.id||uid(),day:Math.max(0,(parseInt(f.querySelector('#ps-d').value)||1)-1),title:ti,note:f.querySelector('#ps-n').value.trim(),pid,done:!!it?.done,runId:it?.runId||'',ord:it?.ord??o.items.length};
+    const row={id:it?.id||uid(),day:Math.max(0,(parseInt(f.querySelector('#ps-d').value)||1)-1),title:ti,note:f.querySelector('#ps-n').value.trim(),pid,done:!!it?.done,runId:it?.runId||'',prepped:it?.prepped||'',ord:it?.ord??o.items.length};
     if(it){const i=o.items.findIndex(x=>x.id===it.id);o.items[i]=row}else o.items.push(row);
     o.updated=Date.now();save('plans',o);
   });
@@ -2293,13 +2522,15 @@ function cgDialog(it,draft,err){
   <div class="grid2"><div><label for="cg-b">Glycerol stock: freezer box</label><select id="cg-b"><option value="">Not in the freezer map</option>${bx.map(b=>`<option value="${esc(b.id)}"${b.id===v.boxId?' selected':''}>${esc(b.name)}${b.loc?' ('+esc(b.loc)+')':''}</option>`).join('')}</select></div><div>${f('cg-sl','Slot',v.slot,'e.g. B4','autocapitalize="characters"')}</div></div>
   <label class="chk"><input type="checkbox" id="cg-mk"${draft?(draft.mk?' checked':''):' checked'}> Add a tube record to that slot if it is empty</label>
   <div class="grid2"><div>${f('cg-p','Passage number',v.passage??'','cell lines','inputmode="numeric"')}</div><div><label for="cg-pd">Last passaged</label><input id="cg-pd" type="date" value="${esc(v.pdate||'')}"></div></div>
+  <div class="grid2"><div>${f('cg-ev','Passage every (days)',v.every??'','cell lines, e.g. 3','inputmode="numeric"')}</div><div>${f('cg-fe','Medium change every (days)',v.feed??'','e.g. 2','inputmode="numeric"')}</div></div>
   ${f('cg-m','Map: link to file or page',v.map,'e.g. https://www.addgene.org/… or a shared drive link','inputmode="url" autocapitalize="none"')}
   <label for="cg-x">Notes</label><textarea id="cg-x" style="min-height:60px">${esc(v.notes)}</textarea>
   <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-close="1">Cancel</button></div></form>`,fm=>{
     const g=i=>fm.querySelector(i).value.trim();
-    const d={type:g('#cg-t'),name:g('#cg-n'),vector:g('#cg-v'),detail:g('#cg-d'),res:g('#cg-r'),src:g('#cg-s'),boxId:g('#cg-b'),slot:g('#cg-sl').toUpperCase(),mk:fm.querySelector('#cg-mk').checked,passage:g('#cg-p'),pdate:g('#cg-pd'),map:g('#cg-m'),notes:g('#cg-x')};
+    const d={type:g('#cg-t'),name:g('#cg-n'),vector:g('#cg-v'),detail:g('#cg-d'),res:g('#cg-r'),src:g('#cg-s'),boxId:g('#cg-b'),slot:g('#cg-sl').toUpperCase(),mk:fm.querySelector('#cg-mk').checked,passage:g('#cg-p'),pdate:g('#cg-pd'),every:g('#cg-ev'),feed:g('#cg-fe'),map:g('#cg-m'),notes:g('#cg-x')};
     const fail=m=>setTimeout(()=>cgDialog(it,d,m),0);
     if(d.passage!==''&&!/^\d+$/.test(d.passage))return fail('Passage number must be a whole number, or empty.');
+    if([d.every,d.feed].some(x=>x!==''&&!/^[1-9]\d*$/.test(x)))return fail('Days must be a whole number above 0, or empty.');
     if(d.map&&!safeUrl(d.map))return fail('The map link must be a web address (https://…).');
     let b=null;
     if(d.boxId){
@@ -2730,7 +2961,7 @@ document.addEventListener('change',e=>{
 let bkMsg='';
 function vBackup(){
   const n=COLS.reduce((a,c)=>a+S[c].size,0);
-  return`<h2>Backup</h2><p class="hint">Download everything (protocols, runs, photos, images, stock, freezer boxes, plans, recipes, catalog, antibodies, qPCR) as one file. Keep it somewhere safe. You can load it again here at any time, also on another device.</p>
+  return`<h2>Backup</h2><p class="hint">Download everything (protocols, runs, photos, images, stock, freezer boxes, plans, recipes, catalog, antibodies, qPCR, quick notes, paper topics) as one file. Keep it somewhere safe. You can load it again here at any time, also on another device.</p>
   <div class="card"><h3>Download a backup</h3><p class="hint" style="margin:0">${n} items right now.</p><div class="row" style="margin-top:10px"><button class="tape" data-x="bkdl:">Download backup</button></div></div>
   <div class="card"><h3>Restore from a backup</h3><p class="hint" style="margin:0">Items from the file are added. If an item with the same ID exists, the file version replaces it. Nothing else is deleted.</p><div class="row" style="margin-top:10px"><button data-x="bkpick:">Choose backup file</button></div></div>
   <div id="bk-msg" class="hint" aria-live="polite">${esc(bkMsg)}</div>${syncNote()}`;
@@ -2741,6 +2972,7 @@ async function backupData(){
   const ids=new Set();
   for(const r of S.runs.values())for(const p of r.photos||[])ids.add(p);
   for(const i of S.images.values())if(i.ph)ids.add(i.ph);
+  for(const n of S.notes.values())if(n.ph)ids.add(n.ph);
   const photos={};let miss=0;
   for(const id of ids){const d=await getPhoto(id);if(d)photos[id]=d;else miss++}
   return{data:{app:'benchmate',version:1,saved:new Date().toISOString(),cols,photos},count,np:Object.keys(photos).length,miss};
