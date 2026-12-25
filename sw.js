@@ -16,7 +16,7 @@ self.addEventListener('fetch',e=>{
       fetch(req,{cache:'no-cache'}).then(res=>{clearTimeout(t);ok(put(req,res))})
         .catch(()=>{clearTimeout(t);caches.match(req).then(r=>ok(r||Response.error()))});
     }));
-  }else if(['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'].includes(url.hostname)){
+  }else if(['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com','paddle-model-ecology.bj.bcebos.com'].includes(url.hostname)){
     e.respondWith(caches.match(req).then(hit=>{
       const net=fetch(req).then(res=>put(req,res)).catch(()=>hit||Response.error());
       return hit||net;

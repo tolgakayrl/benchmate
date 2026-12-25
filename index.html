@@ -296,6 +296,7 @@ body[data-view=today] #strip .chip:not(.ring){display:none}
 <input type="file" id="qn-file" accept="image/*" hidden>
 <input type="file" id="im-cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="im-file" accept="image/*" multiple hidden>
+<input type="file" id="fz-cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="bk-file" accept="application/json,.json" hidden>
 <div id="exp" hidden></div>
 <script>
@@ -1678,7 +1679,7 @@ const fzResHtml=q=>{const r=fzSearch(q);return q.trim()?(r.length?`<div class="l
 function vFreezer(){
   const b=fzOpen&&S.boxes.get(fzOpen);if(!b){fzOpen=null}else return vBox(b);
   const all=boxes();let last=null;
-  return`<div class="row"><h2 style="margin-right:auto">Freezer map</h2><button class="pri" data-fznew="1">New box</button></div>
+  return`<div class="row"><h2 style="margin-right:auto">Freezer map</h2><button data-fznew="1">New box</button><button class="pri" data-fzphoto="1">Add from photo</button></div>
   <label for="fz-q" class="hint" style="font-weight:500">Find a tube: name, contents, owner or box</label><input id="fz-q" type="search" value="${esc(fzQ)}" placeholder="e.g. pUC19, primer, Ayşe">
   <div id="fz-res">${fzResHtml(fzQ)}</div>
   ${all.length?all.map(x=>{const h=(x.loc||'No location')!==last?`<div class="sec">${esc(last=x.loc||'No location')}</div>`:'';return h+`<button class="item" style="margin-top:8px" data-box="${esc(x.id)}"><div><div class="t">${esc(x.name)}</div><div class="m">${slotCount(x)} of ${x.rows*x.cols} slots used</div></div></button>`}).join(''):`<div class="empty">No boxes yet. Press New box, pick a size like 9×9 or 10×10, then tap slots to say what is in them.</div>`}
@@ -1691,6 +1692,7 @@ function vBox(b){
   return`<button class="ghost" data-fzback="1">← All boxes</button>
   <div class="row" style="margin:8px 0 4px"><h2 style="margin-right:auto">${esc(b.name)}</h2>${b.loc?`<span class="tag">${esc(b.loc)}</span>`:''}</div>
   <p class="hint" style="margin:0">Tap a slot to add or edit a tube. ${slotCount(b)} of ${b.rows*b.cols} used.</p>
+  <div class="row" style="margin-top:8px"><button class="pri" data-fzphoto="1">Add from photo</button></div>
   <div class="gbox" style="grid-template-columns:22px repeat(${b.cols},minmax(0,1fr))">${g}</div>
   <div class="row"><button data-fzedit="${esc(b.id)}">Edit box</button><button class="ghost" data-fzdel="${esc(b.id)}" style="color:var(--red)">Delete box</button></div>
   ${filled.length?`<div class="sec">Contents</div><div class="list">${filled.map(([k,v])=>`<button class="item" data-slot="${k}"><div><div class="t">${k} · ${esc(v.n)}</div><div class="m">${[v.c,v.o,v.d].filter(Boolean).map(esc).join(' · ')}</div></div></button>`).join('')}</div>`:''}`;
@@ -1722,6 +1724,64 @@ function slotDialog(b,k){
     const o=JSON.parse(JSON.stringify(b));o.slots=o.slots||{};o.slots[k]={n:g('#sl-n'),c:g('#sl-c'),o:g('#sl-o'),d:g('#sl-d')};o.updated=Date.now();fzHl=k;save('boxes',o);
   });
 }
+/* add a tube from a photo of its label: read on this device (PaddleOCR), nothing is uploaded, nothing is saved before Save */
+let ocrP=null,fzShot=0;
+const ocrLoad=()=>ocrP||(ocrP=import('https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm').then(m=>m.PaddleOCR.create({textDetectionModelName:'PP-OCRv6_tiny_det',textRecognitionModelName:'PP-OCRv6_tiny_rec',ortOptions:{backend:'wasm',wasmPaths:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.26.0/dist/'}})).catch(e=>{ocrP=null;throw e}));
+/* label lines -> tube fields. Dates are day first, as written in Germany. */
+function parseLabel(lines,owners=[]){
+  let d='',o='';const rest=[];
+  for(let t of lines.map(x=>x.trim()).filter(Boolean)){
+    const m=!d&&t.match(/(?<!\d)(?:(20\d\d)-(\d\d?)-(\d\d?)|(\d\d?)[.\/](\d\d?)[.\/](20\d\d|\d\d))(?!\d)/);
+    if(m){
+      const y=m[1]||(m[6].length===2?'20'+m[6]:m[6]),mo=+(m[2]||m[5]),dd=+(m[3]||m[4]);
+      if(mo>=1&&mo<=12&&dd>=1&&dd<=31){d=y+'-'+String(mo).padStart(2,'0')+'-'+String(dd).padStart(2,'0');t=t.replace(m[0],' ').trim();if(/^\p{Lu}[\p{L}.]{0,11}$/u.test(t)){o=t;t=''}}
+    }
+    const k=owners.find(x=>x.toLowerCase()===t.toLowerCase());if(k&&!o){o=k;t=''}
+    if(t)rest.push(t);
+  }
+  return{n:rest[0]||'',c:rest.slice(1).join(', '),o,d};
+}
+const freeSlots=b=>{const f=[];for(let r=0;r<b.rows;r++)for(let c=0;c<b.cols;c++){const k=slotId(r,c);if(!b.slots?.[k])f.push(k)}return f};
+function fzPhoto(){
+  if(!boxes().some(b=>freeSlots(b).length)){toast(boxes().length?'All boxes are full. Make a new box first.':'Make a box first, then add tubes from photos.');return}
+  const f=$('#fz-cam');f.value='';f.click();
+  ocrLoad().catch(()=>{});
+}
+async function fzRead(file){
+  if(!file)return;
+  const shot=++fzShot;
+  dialog(`<h3>Reading the label…</h3><p class="hint">The photo stays on this phone. The first time takes longer, because the reader is downloaded.</p><div class="row"><button type="button" data-close="1">Cancel</button></div>`);
+  const live=()=>shot===fzShot&&$('#dlg').open;
+  let url='',lines=[],err='';
+  try{
+    url=await shrink(file,1600,.9);
+    const im=new Image();im.src=url;await im.decode();
+    lines=(await (await ocrLoad()).predict(im))[0].items.map(i=>i.text);
+  }catch(e){console.warn(e);err=url?'The reader could not start. Check your connection, or type the details yourself.':'Could not read this image.'}
+  if(live())fzConfirm(url,lines,err);
+}
+function fzConfirm(url,lines,err){
+  const list=boxes().filter(b=>freeSlots(b).length),cur=list.find(b=>b.id===fzOpen)||list[0];
+  const owners=[...new Set(boxes().flatMap(b=>Object.values(b.slots||{}).map(v=>v.o)).filter(Boolean))];
+  const v=parseLabel(lines,owners);
+  const slotOpts=b=>freeSlots(b).map(k=>`<option>${k}</option>`).join('');
+  dialog(`<h3>Check the tube</h3>${url?`<img src="${url}" alt="Label photo" style="max-width:100%;max-height:30vh;display:block;margin:8px auto;border-radius:8px">`:''}
+  <p class="hint">${esc(err||(lines.length?'Filled in from the photo. Reading can be wrong, especially handwriting: check every box.':'No text found. Retake the photo closer, or type the details.'))}</p>
+  <form><label for="sl-n">Tube name</label><input id="sl-n" required value="${esc(v.n)}">
+  <label for="sl-c">Contents</label><input id="sl-c" value="${esc(v.c)}">
+  <label for="sl-o">Owner</label><input id="sl-o" value="${esc(v.o||LS.get('owner',''))}">
+  <label for="sl-d">Date</label><input id="sl-d" type="date" value="${esc(v.d||todayStr())}">
+  <div class="two"><div><label for="sl-b">Box</label><select id="sl-b">${list.map(b=>`<option value="${esc(b.id)}"${b===cur?' selected':''}>${esc(b.name)}</option>`).join('')}</select></div><div><label for="sl-k">Slot</label><select id="sl-k">${slotOpts(cur)}</select></div></div>
+  <div class="row" style="margin-top:16px"><button class="pri" type="submit">Save</button><button type="button" data-fzphoto="1">Retake</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{
+    const g=i=>f.querySelector(i).value.trim(),b=S.boxes.get(g('#sl-b')),k=g('#sl-k');
+    if(!b||b.slots?.[k]){toast('That slot is no longer free. Nothing was saved.');return}
+    LS.set('owner',g('#sl-o'));
+    const o=JSON.parse(JSON.stringify(b));o.slots=o.slots||{};o.slots[k]={n:g('#sl-n'),c:g('#sl-c'),o:g('#sl-o'),d:g('#sl-d')};o.updated=Date.now();fzOpen=o.id;fzHl=k;save('boxes',o);render();toast('Saved in slot '+k);
+  });
+  document.activeElement?.blur();
+  $('#sl-b').addEventListener('change',e=>{$('#sl-k').innerHTML=slotOpts(S.boxes.get(e.target.value))});
+}
+document.addEventListener('change',e=>{if(e.target.id==='fz-cam')fzRead(e.target.files?.[0])});
 labReg('freezer','Freezer',vFreezer,null,false);
 
 /* reagent stock */
@@ -3262,6 +3322,7 @@ document.addEventListener('click',e=>{
   else if(d.strec){const it=S.stock.get(d.strec);$('#dlg').close();dialog(`<h3>${esc(it?.name)} arrived</h3><form><label for="ar-n">How many arrived? (${esc(it?.unit||'units')})</label><input id="ar-n" inputmode="decimal" value="${esc(it?.rq||1)}"><div class="row" style="margin-top:14px"><button class="pri" type="submit">Add to stock</button><button type="button" data-close="1">Cancel</button></div></form>`,f=>{const n=parseNum(f.querySelector('#ar-n').value)||0;upd2('stock',d.strec,c=>{c.qty=Math.round(((parseFloat(c.qty)||0)+n)*1000)/1000;c.ordered=false;c.need=false})})}
   else if(d.stcopy){const t=orderText();navigator.clipboard?.writeText(t).then(()=>toast('Order list copied'),()=>toast('Copy was blocked by the browser'))}
   else if(d.fznew){boxDialog(null)}
+  else if(d.fzphoto){fzPhoto()}
   else if(d.box){fzOpen=d.box;fzHl='';render();scrollTo(0,0)}
   else if(d.boxgo){fzOpen=d.boxgo;fzHl=d.hl||'';render();scrollTo(0,0)}
   else if(d.fzback){fzOpen=null;fzHl='';render()}
