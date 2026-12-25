@@ -1141,7 +1141,7 @@ function prepRows(){
   for(const pl of plans())for(const it of pl.items||[]){
     if(it.done||taskDue(pl,it)!==day)continue;
     const p=it.pid&&S.protocols.get(it.pid),hint=PREP.find(([re])=>re.test(it.title))?.[1];
-    const words=[it.title,it.note,...(p?.mix||[]).map(x=>x.n)].join(' | ').toLowerCase();
+    const words=[it.title,it.note,hint,...(p?.mix||[]).map(x=>x.n)].join(' | ').toLowerCase();
     const low=st.filter(x=>{const n=String(x.name||'').toLowerCase().trim();return n.length>2&&words.includes(n)});
     out.push({pl,it,hint,low});
   }
@@ -1230,7 +1230,7 @@ function loadTopic(t){
 }
 function paperRow(p){
   const saved=S.papers.has(p.id);
-  return`<div class="pp"><a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a><div class="m">${isNew(p)?'<span class="pill">New</span> ':''}${p.review?'<span class="tag grp">Review</span> ':''}${[p.journal,p.date].filter(Boolean).map(esc).join(' · ')}</div><button class="ghost" data-t="later:${esc(p.id)}">${saved?'✓ Saved':'Read later'}</button></div>`;
+  return`<div class="pp"><a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a><div class="m">${isNew(p)?'<span class="pill">New</span> ':''}${p.review?'<span class="tag grp">Review</span> ':''}${[p.journal,p.date.length===10?dayLabel(p.date,0)+' '+p.date.slice(0,4):p.date].filter(Boolean).map(esc).join(' · ')}</div><button class="ghost" data-t="later:${esc(p.id)}">${saved?'✓ Saved':'Read later'}</button></div>`;
 }
 function paperCard(){
   const ts=topics(),sel=ts.find(t=>t.id===topicSel)||ts[0];
