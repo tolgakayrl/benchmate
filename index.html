@@ -150,6 +150,8 @@ dialog{max-height:92vh;overflow:auto}
 #exp textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
 @media print{body>*:not(#exp){display:none!important}#exp{position:static!important;overflow:visible!important;padding:0}.noprint{display:none!important}#exp h3{break-after:avoid}#exp li,#exp img{break-inside:avoid}}
 .aiq{display:flex;gap:8px;margin-top:10px}.aiq input{flex:1}
+#ask{flex:none}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:11px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none}a.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
 .pills{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
 .pills button{min-height:40px;border-radius:999px;padding:0 14px}
 .pills button.on{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -283,6 +285,7 @@ body[data-view=today] #strip .chip:not(.ring){display:none}
     <h1>Benchmate</h1>
     <div id="hg"></div>
     <input id="jump" type="search" list="jumpl" placeholder="Jump to a tool…" aria-label="Jump to a tool"><datalist id="jumpl"></datalist>
+    <button id="ask" data-askc="1">Ask Claude</button>
     <button id="acct" class="acct" aria-label="Account and settings"></button>
   </div>
   <div id="strip"></div>
@@ -953,7 +956,7 @@ function logRuns(){const q=logQ.trim().toLowerCase();return runs().filter(r=>r.s
 function drawLog(){const l=$('#loglist');if(!l)return;const f=logRuns();l.innerHTML=f.length?f.map(logItem).join(''):`<div class="empty">${logQ?'No runs match.':'Finished runs land here, with their notes and outcome.'}</div>`}
 
 /* ---------- assistant ---------- */
-const AIB=window.claude?.use?'Ask assistant':'Copy question';
+const AIB=window.claude?.use?'Ask assistant':'Ask Claude';
 let SM,aiCtl=null,aiRid=null,aiBusy=false;const GEN={chat:[]};
 const smp=async()=>{if(SM===undefined){try{SM=(await window.claude?.use?.('sample'))||null}catch{SM=null}}return SM};
 const aiErr=c=>({not_granted:'Claude access was not allowed for this page.',sampling_disabled:'Claude is not available for your account.',rate_limited:'Too many requests, or your usage limit is reached. Try again later.',session_expired:'Please sign in again.',refused:'Claude declined this request.',empty_completion:'No answer came back. Try rephrasing.',upstream_error:'Connection problem. Try again.',prompt_too_large:'Too much text to send.',image_rejected:'A photo could not be sent.'}[c]||'The assistant could not answer.');
@@ -966,7 +969,7 @@ Rules:
 - Mention safety only when relevant (ethidium bromide, UV, phenol, etc.).
 - You do not replace the supervisor or the manufacturer's manual; say when something must be checked there.
 - Format: plain text only, no markdown symbols such as ** or #. Short lines, bullets start with "- ". Keep it under about 250 words unless asked for more.
-- Language: ${lang==='tr'?'Turkish':lang==='de'?'German':'English'}.`;
+- Language: ${lang==='same'?'the language of my question':lang==='tr'?'Turkish':lang==='de'?'German':'English'}.`;
 function runContext(r,photoNote){
   const m=runModel(r),dn=m.st.filter(([,i])=>r.done?.[i]),p=S.protocols.get(r.pid);
   const L=['RUN DATA (entered by the student; "not recorded" means unknown):',
@@ -988,7 +991,7 @@ function aiHtml(r){
   return`<details style="margin-top:8px"><summary class="hint" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Assistant notes (AI-generated, not verified)</summary>${r.ai?`<pre class="plain">${esc(r.ai.text)}</pre>`:''}${(r.chat||[]).map(c=>`<p class="hint" style="margin:10px 0 0">Q: ${esc(c.q)}</p><pre class="plain">${esc(c.a)}</pre>`).join('')}</details>`;
 }
 async function openAssistant(rid){
-  if(!await smp()){copyQuestion(rid);return}
+  if(!await smp()){askClaude(rid);return}
   aiRid=rid;const r=rid?S.runs.get(rid):null;if(rid&&!r)return;
   const T=r||GEN,bub=(q,a)=>`<div class="card" style="margin:8px 0"><div class="hint">${esc(q)}</div><pre class="plain">${esc(a)}</pre></div>`;
   const lang=LS.get('lang','en');
@@ -2365,7 +2368,7 @@ function trHtml(){
   if(trCat)cats=[TCATS.find(c=>c.id===trCat)].filter(Boolean);
   else if(txt||run)cats=trMatch(txt+' '+(run?run.pname+' '+(run.title||''):'')).map(x=>x.c);
   if(!trCat&&!txt)return`<div class="out err">Describe what went wrong, or pick a problem type.</div>`;
-  if(!cats.length)return`<div class="out err">I could not match your words to a known problem. Pick a problem type above, or press Copy question and ask Claude.</div>`;
+  if(!cats.length)return`<div class="out err">I could not match your words to a known problem. Pick a problem type above, or press Ask Claude.</div>`;
   const c=cats[0],more=cats.slice(1,4);
   return`<div class="card"><h3>${esc(c.t)}</h3><p class="hint" style="margin:0">Most likely first. General guidance: check your polymerase, kit or antibody manual and ask your supervisor.</p>
   <ol class="tc">${c.c.map(([a,b])=>`<li><b>${esc(a)}</b><br><span class="hint">What to do: ${esc(b)}</span></li>`).join('')}</ol></div>
@@ -2378,7 +2381,7 @@ function vTrouble(){
   <label for="tr-q">What went wrong?</label><textarea id="tr-q" style="min-height:70px" placeholder="e.g. my PCR gave no band">${esc(trQ)}</textarea>
   <label for="tr-run">Run (optional)</label><select id="tr-run"><option value="">No run, general causes only</option>${rs.map(r=>`<option value="${esc(r.id)}"${r.id===trRun?' selected':''}>${esc(runLabel(r.id))}</option>`).join('')}</select>
   <label for="tr-cat">Problem type</label><select id="tr-cat"><option value="">Match from my words</option>${TCATS.map(c=>`<option value="${c.id}"${c.id===trCat?' selected':''}>${esc(c.t)}</option>`).join('')}</select>
-  <div class="row" style="margin:14px 0"><button class="tape" data-x="trgo:">Find causes</button><button data-x="trai:">Copy question</button></div>
+  <div class="row" style="margin:14px 0"><button class="tape" data-x="trgo:">Find causes</button><button data-x="trai:">Ask Claude</button></div>
   <div id="tr-out">${trShown?trHtml():''}</div>`;
 }
 labReg('trouble','Troubleshoot',vTrouble,null,false);
@@ -3133,22 +3136,48 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',e=>{if(e.target.name==='th'){LS.set('theme',e.target.value);applyTheme();e.target.blur()}});
 
-/* ---------- copy question (the AI assistant cannot run on this website) ---------- */
+/* ---------- ask Claude (opens the user's own Claude app or claude.ai; no API key) ---------- */
 async function copyText(txt,okMsg){
-  try{await navigator.clipboard.writeText(txt);toast(okMsg);return}catch{}
+  try{await navigator.clipboard.writeText(txt);if(okMsg)toast(okMsg);return}catch{}
   dialog(`<h3>Copy this text</h3><p class="hint">The browser blocked automatic copying. Select all and copy by hand.</p><textarea id="cq-t" readonly style="min-height:220px">${esc(txt)}</textarea><div class="row" style="margin-top:12px"><button type="button" data-close="1">Close</button></div>`);
   $('#cq-t')?.select();
 }
-function copyQuestion(rid,q){
-  const r=rid?S.runs.get(rid):null,lang=LS.get('lang','en');
-  const head=AIRULES(lang)+'\n\n'+(r?runContext(r,'Photos: '+((r.photos||[]).length?'not included here. Attach your own photos of this run to the chat if you want them looked at.':'none')):'No run is selected: this is a general bench question.');
-  const task=q?'Question: '+q:r?'Task: Interpret this run. Start with one line on what the data suggest, or that they are inconclusive. Then likely causes (only if it partly worked or failed, or deviations could matter), then next steps.':'Question: (write your question here)';
-  copyText(head+'\n\n'+task,'Question copied. Paste it into Claude.');
+const protocolContext=p=>['PROTOCOL:',p.name+(p.ver?' version '+p.ver:''),p.notes&&'Notes: '+p.notes.slice(0,1200),
+  (p.mix||[]).length&&'Master mix per reaction: '+p.mix.map(x=>`${x.n} ${fmtN(x.v)} ${x.u}`).join('; '),
+  (p.steps||[]).map(x=>x.h?'['+x.t+']':'- '+x.t+(x.s?' ('+fmtD(x.s)+')':'')).join('\n').slice(0,3000)].filter(Boolean).join('\n');
+function askContext(rid){
+  const r=S.runs.get(rid||(view==='running'?curRun:null));
+  if(r)return{name:r.title||r.pname,run:true,text:runContext(r,'Photos: '+((r.photos||[]).length?'not included here. Attach your own photos of this run to the chat if you want them looked at.':'none'))};
+  const p=view==='protocols'&&!editDraft&&S.protocols.get(openPid);
+  return p?{name:p.name,text:protocolContext(p)}:null;
+}
+// Longer links than this may be cut off or refused, so the text is only copied and pasted by hand.
+const ASK_MAX=8000;
+function askClaude(rid,q=''){
+  const c=askContext(rid);
+  dialog(`<h3>Ask Claude</h3><textarea id="ask-q" placeholder="Your question…" aria-label="Your question" style="min-height:90px">${esc(q)}</textarea>
+  ${c?`<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="ask-c" checked style="width:auto"> Include “${esc(c.name)}”</label>`:''}
+  <details><summary class="hint" style="cursor:pointer;min-height:44px;display:flex;align-items:center">See exactly what will be sent</summary><pre class="plain" id="ask-p" style="max-height:240px;overflow:auto"></pre></details>
+  <p class="hint" id="ask-h"></p>
+  <div class="row" style="margin-top:12px"><a class="btn" id="ask-go" target="_blank" rel="noopener">Open Claude</a><button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+  const i=$('#ask-q'),go=$('#ask-go');let text='';
+  const draw=()=>{
+    const t=i.value.trim(),use=c&&$('#ask-c').checked;
+    text=!use?t:AIRULES(LS.get('lang','same'))+'\n\n'+c.text+'\n\n'+(t?'Question: '+t:c.run?'Task: Interpret this run. Start with one line on what the data suggest, or that they are inconclusive. Then likely causes (only if it partly worked or failed, or deviations could matter), then next steps.':'Task: Explain the critical steps of this protocol and the common mistakes.');
+    const long=encodeURIComponent(text).length>ASK_MAX;
+    go.href='https://claude.ai/new'+(text&&!long?'?q='+encodeURIComponent(text):'');
+    go.setAttribute('aria-disabled',!text);
+    $('#ask-p').textContent=text||'Nothing yet.';
+    $('#ask-h').textContent=long?'Too long to fill in for you: it is copied, so paste it into Claude.':'It is also copied: if Claude opens with an empty box, paste it.';
+  };
+  i.addEventListener('input',draw);$('#ask-c')?.addEventListener('change',draw);
+  go.addEventListener('click',()=>copyText(text));
+  draw();
 }
 function trAsk(){
   const q=trQ.trim();if(!q){toast('Describe what went wrong first');return}
   if(trRun&&!S.runs.get(trRun)){toast('That run no longer exists');return}
-  copyQuestion(trRun||null,'Problem: '+q+'. List the most likely causes, most likely first, and how to test each. Use my recorded run data where there is any, and say what is missing.');
+  askClaude(trRun||null,'Problem: '+q+'. List the most likely causes, most likely first, and how to test each. Use my recorded run data where there is any, and say what is missing.');
 }
 
 /* ---------- phone alerts (Web Push) ---------- */
@@ -3340,6 +3369,7 @@ document.addEventListener('click',e=>{
   else if(d.delcalc){const c=S.calcs.get(d.delcalc);dialog(`<h3>Delete ${esc(c?.name)}?</h3><form><div class="row"><button class="danger" type="submit">Delete</button><button type="button" data-close="1">Cancel</button></div></form>`,()=>{calcStale=true;remove('calcs',d.delcalc)})}
   else if(d.ask){openAssistant(d.ask)}
   else if(d.aigen){openAssistant(null)}
+  else if(d.askc){askClaude()}
   else if(d.aifirst){aiAsk('',true)}
   else if(d.aistop){aiCtl?.abort()}
   else if(d.export){exportRun(d.export)}
