@@ -3155,11 +3155,11 @@ function askContext(rid){
 const ASK_MAX=8000;
 function askClaude(rid,q=''){
   const c=askContext(rid);
-  dialog(`<h3>Ask Claude</h3><textarea id="ask-q" placeholder="Your question…" aria-label="Your question" style="min-height:90px">${esc(q)}</textarea>
+  dialog(`<h3>Ask Claude</h3><textarea id="ask-q" placeholder="Your question…" aria-label="Your question" enterkeyhint="go" style="min-height:90px">${esc(q)}</textarea>
   ${c?`<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="ask-c" checked style="width:auto"> Include “${esc(c.name)}”</label>`:''}
   <details><summary class="hint" style="cursor:pointer;min-height:44px;display:flex;align-items:center">See exactly what will be sent</summary><pre class="plain" id="ask-p" style="max-height:240px;overflow:auto"></pre></details>
   <p class="hint" id="ask-h"></p>
-  <div class="row" style="margin-top:12px"><a class="btn" id="ask-go" target="_blank" rel="noopener">Open Claude</a><button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
+  <div class="row" style="margin-top:12px"><a class="btn" id="ask-go" target="_blank" rel="noopener">Open Claude</a>${navigator.share?'<button type="button" id="ask-sh">Share to Claude app</button>':''}<button type="button" data-close="1" style="margin-left:auto">Close</button></div>`);
   const i=$('#ask-q'),go=$('#ask-go');let text='';
   const draw=()=>{
     const t=i.value.trim(),use=c&&$('#ask-c').checked;
@@ -3171,7 +3171,14 @@ function askClaude(rid,q=''){
     $('#ask-h').textContent=long?'Too long to fill in for you: it is copied, so paste it into Claude.':'It is also copied: if Claude opens with an empty box, paste it.';
   };
   i.addEventListener('input',draw);$('#ask-c')?.addEventListener('change',draw);
-  go.addEventListener('click',()=>copyText(text));
+  // Never leave a tap without an answer: say what happened, and keep this box (and its buttons) on screen.
+  go.addEventListener('click',()=>{
+    const say=m=>{const h=$('#ask-h');if(h)h.textContent=m};
+    const fail=()=>{say('Copying was blocked. If Claude did not open, copy the text below by hand.');const d=$('#dlg details');if(d)d.open=true};
+    try{navigator.clipboard.writeText(text).then(()=>say('Copied. If Claude did not open, '+(navigator.share?'press Share to Claude app, or ':'')+'open Claude yourself and paste.'),fail)}catch{fail()}
+  });
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(text)go.click()}});
+  $('#ask-sh')?.addEventListener('click',()=>{if(text)navigator.share({text}).catch(()=>{})});
   draw();
 }
 function trAsk(){
