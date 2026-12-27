@@ -2049,7 +2049,9 @@ function linkedImgs(r){
 }
 async function saveImg(id){
   const im=S.images.get(id),d=im&&await getPhoto(im.ph);if(!d){toast('Image not available');return}
-  const a=document.createElement('a');a.href=d;a.download=(im.kind+'-'+(im.date||'image')).replace(/\s+/g,'-')+'.jpg';document.body.append(a);a.click();a.remove();
+  const name=(im.kind+'-'+(im.date||'image')).replace(/\s+/g,'-')+'.jpg';
+  if(APP){APP.save(name,d);return}
+  const a=document.createElement('a');a.href=d;a.download=name;document.body.append(a);a.click();a.remove();
   toast('If nothing downloads, open the image and press and hold it to save.');
 }
 labReg('images','Images',vImages,null,false);
@@ -3044,7 +3046,9 @@ async function backupDownload(){
   toast('Preparing backup…');
   try{
     const b=await backupData(),blob=new Blob([JSON.stringify(b.data)],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='benchmate-backup-'+todayStr()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    const name='benchmate-backup-'+todayStr()+'.json';
+    if(APP)saveFile(name,blob);
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
     bkMsg=`Backup saved: ${b.count} items and ${b.np} photos.${b.miss?' '+b.miss+' photos could not be read and are not included.':''}`;
   }catch(e){bkMsg='Backup failed: '+(e?.message||e)}
   const m=$('#bk-msg');if(m)m.textContent=bkMsg;
@@ -3125,6 +3129,7 @@ $('#acct').addEventListener('click',()=>{location.hash='you'});
 acctBtn();
 document.addEventListener('click',async e=>{
   const el=e.target.closest?.('[data-x]');if(!el)return;const a=el.dataset.x.split(':')[0];
+  if(a==='appset')APP?.openSettings();
   if(a==='acbk'){$('#dlg').close();backupDownload()}
   if(a==='acbr'){$('#dlg').close();location.hash='lab/backup'}
   else if(a==='acpw'){$('#dlg').close();pwDialog()}
@@ -3276,6 +3281,7 @@ async function pushTick(){
   PUSH.busy=false;
 }
 function pushRow(){
+  if(APP)return APP.canNotify()?'<div class="acrow"><span>Timer alarms</span><span>On</span></div>':'<div class="acrow"><span>Timer alarms</span><span>Notifications are off</span></div><div class="row" style="margin-top:10px"><button class="pri" data-x="appset:">Allow notifications</button></div>';
   if(!ACC||!PUSH.pub)return'';
   if(!('PushManager' in window&&'Notification' in window))return'<div class="acrow"><span>Timer alerts</span><span>Open Benchmate from the Home Screen icon to turn these on</span></div>';
   if(Notification.permission==='denied')return'<div class="acrow"><span>Timer alerts</span><span>Blocked in phone settings</span></div>';
@@ -3285,6 +3291,35 @@ function pushRow(){
 }
 addEventListener('online',()=>{PUSH.retry=0});
 
+/* ---------- Android app ---------- */
+// The Android app puts window.BenchmateApp on the page. It gets every timer that has an end time and turns it
+// into a phone alarm with a lock screen countdown. In a browser APP is undefined and nothing here runs.
+const APP=window.BenchmateApp;
+function appTimers(){
+  return allTimers().filter(x=>x.tm.end).map(({r,i,tm})=>({key:r.id+':'+i,end:Math.round(tm.end),title:r.steps?.[i]?.t||'Timer',body:r.title||r.pname||''}));
+}
+let appSig=null;
+function appTick(){
+  if(!APP||mode==='loading')return;
+  const s=JSON.stringify(appTimers());
+  if(s!==appSig){appSig=s;APP.timers(s)}
+  appUpdate();
+}
+// New app versions sit in a private storage bucket ("app") that only allowed accounts can read.
+let upAt=0;
+async function appUpdate(){
+  if(!APP?.update||!ACC||Date.now()-upAt<3600000)return;
+  upAt=Date.now();
+  try{
+    const files=ACC.sb.storage.from('app'),{data}=await files.download('version.json');
+    if(!data)return;
+    const v=JSON.parse(await data.text()),{data:link}=await files.createSignedUrl(v.apk,86400);
+    if(link)APP.update(v.code,link.signedUrl);
+  }catch{}
+}
+function saveFile(name,blob){const f=new FileReader();f.onload=()=>APP.save(name,f.result);f.readAsDataURL(blob)}
+if(APP)window.print=()=>APP.print();
+
 /* ---------- live ticking ---------- */
 let lastBeep=0;
 function tick(){
@@ -3293,8 +3328,8 @@ function tick(){
   let ringing=false;
   $('#strip').innerHTML=ts.map(({r,i,tm,left})=>{const over=tm.end&&left<=0;if(over)ringing=true;const x=r.steps[i];return`<div class="chip${over?' ring':''}"><b>${over?'Done':fmtT(left)}</b><span>${esc(x?.t||'')} · ${esc(r.title||r.pname)}</span>${over?`<button data-ack="${esc(r.id)}:${i}">Stop alarm</button>`:view!=='running'||curRun!==r.id?`<button data-goto="${esc(r.id)}">Open</button>`:''}</div>`}).join('');
   for(const el of document.querySelectorAll('[data-clock]')){const[rid,i]=el.dataset.clock.split(':');const tm=S.runs.get(rid)?.timers?.[i];if(!tm)continue;const left=tm.end?(tm.end-now)/1000:tm.left;el.textContent=left<=0?'Done':fmtT(left);el.classList.toggle('over',left<=0)}
-  if(ringing&&now-lastBeep>2000){lastBeep=now;beep();navigator.vibrate?.([300,150,300])}
-  pushTick();
+  if(ringing&&now-lastBeep>2000&&!APP?.canNotify()){lastBeep=now;beep();navigator.vibrate?.([300,150,300])} // in the app the phone alarm rings instead
+  pushTick();appTick();
   document.title=ringing?'⏰ Timer done · Benchmate':ts.length?fmtT(ts[0].left)+' · Benchmate':'Benchmate';
 }
 setInterval(tick,500);
